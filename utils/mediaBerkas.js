@@ -4,8 +4,12 @@ const path = require('path');
 const crypto = require('crypto');
 const { buatSlug } = require('./slug');
 
-// Folder akar aset yang disajikan Express melalui prefiks /media
-const akarAset = path.join(__dirname, '..', 'assets');
+// Folder akar aset yang disajikan Express melalui prefiks /media.
+// Pengujian dapat mengarahkan ke folder sementara lewat ASET_DIR tanpa mengubah
+// perilaku produksi: bila ASET_DIR tidak diisi, folder assets proyek tetap dipakai.
+const akarAset = process.env.ASET_DIR
+  ? path.resolve(process.env.ASET_DIR)
+  : path.join(__dirname, '..', 'assets');
 
 // Folder media baru dipisahkan sesuai jenisnya
 const folderFoto = path.join(akarAset, 'galeri');

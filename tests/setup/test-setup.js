@@ -1,13 +1,18 @@
-// Setup per berkas test. Pada Tahap 2 berkas ini masih minimal; pengaturan
-// lingkungan uji lengkap ditambahkan pada Tahap 3.
+// Setup per berkas test: menyiapkan lingkungan uji, memblokir jaringan keluar,
+// dan mengembalikan seluruh mock setelah tiap test agar tidak bocor.
 import { afterEach, vi } from 'vitest';
+import { siapkanLingkunganUji } from './lingkungan.js';
+
+// Lingkungan dipasang sebelum modul aplikasi dimuat oleh berkas test
+siapkanLingkunganUji();
 
 // Jaringan keluar diblokir agar tidak ada test yang menghubungi layanan nyata
 globalThis.fetch = function fetchDiblokir() {
   throw new Error('Jaringan dinonaktifkan saat test');
 };
 
-// Seluruh mock dan spy dikembalikan setelah tiap test agar tidak bocor
+// Seluruh mock, spy, dan timer palsu dikembalikan setelah tiap test
 afterEach(function () {
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });

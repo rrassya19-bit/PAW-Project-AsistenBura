@@ -16,8 +16,8 @@ module.exports = {
     include: ['tests/**/*.test.js'],
     // Setup per berkas test: lingkungan, blokir jaringan, restore mocks
     setupFiles: ['tests/setup/test-setup.js'],
-    // Setup global (membuat bura_test) diaktifkan pada Tahap 3
-    // globalSetup: ['tests/setup/global-setup.js'],
+    // Setup global sekali sebelum semua test: menyiapkan database bura_test
+    globalSetup: ['tests/setup/global-setup.js'],
     // Berkas test berjalan berurutan dan terisolasi agar database test serta
     // keadaan global modul (cache, rate limit) tidak saling mengganggu
     fileParallelism: false,
