@@ -27,5 +27,30 @@ module.exports = {
     // Batas waktu test dan hook dibuat longgar untuk operasi database lokal
     testTimeout: 15000,
     hookTimeout: 30000,
+    // Cakupan kode sumber aplikasi; berkas di luar daftar tidak dihitung
+    coverage: {
+      provider: 'v8',
+      include: [
+        'app.js',
+        'config/**/*.js',
+        'controllers/**/*.js',
+        'middlewares/**/*.js',
+        'models/**/*.js',
+        'routes/**/*.js',
+        'services/**/*.js',
+        'utils/**/*.js',
+      ],
+      // Berkas koneksi dan sesi hanya dijalankan sebagai efek samping integrasi
+      exclude: ['config/database.js', 'config/session.js'],
+      reporter: ['text', 'html', 'json-summary'],
+      reportsDirectory: './coverage',
+      // Ambang minimal agar penurunan cakupan langsung terlihat saat CI lokal
+      thresholds: {
+        statements: 80,
+        branches: 70,
+        functions: 80,
+        lines: 80,
+      },
+    },
   },
 };
