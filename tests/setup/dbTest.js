@@ -6,6 +6,9 @@ import { createRequire } from 'node:module';
 const requireCjs = createRequire(import.meta.url);
 const { pool } = requireCjs('../../config/database');
 
+// Penanda agar penutupan pool aman dipanggil lebih dari sekali
+let sudahDitutup = false;
+
 // Daftar tabel yang boleh dihitung; mencegah nama tabel dari luar daftar
 const TABEL_DIIZINKAN = new Set(['produk', 'media', 'sesi']);
 
@@ -85,14 +88,34 @@ export async function hitungBaris(tabel) {
 // Menutup store sesi dan pool database setelah seluruh test selesai
 export async function tutupKoneksi() {
   pastikanDatabaseUji();
+
+  // Penutupan kedua tidak melakukan apa pun agar afterAll aman diulang
+  if (sudahDitutup) {
+    return;
+  }
+  sudahDitutup = true;
+
+  let storeDitutup = false;
   try {
     // Store sesi ditutup agar timer pembersihnya berhenti
     const { store } = requireCjs('../../config/session');
     if (store && typeof store.close === 'function') {
       await store.close();
+      storeDitutup = true;
     }
   } catch (galat) {
-    // Store mungkin belum pernah dibuat; penutupan tetap dilanjutkan
+    // Store mungkin belum pernah dibuat; penutupan pool tetap dilanjutkan
+    console.error('Gagal menutup store sesi:', galat.message);
   }
-  await pool.end();
+
+  // connect-pg-simple ikut menutup pool; panggilan kedua dihindari
+  if (!storeDitutup && !pool.ending) {
+    try {
+      // Pool ditutup agar tidak ada koneksi PostgreSQL yang menggantung
+      await pool.end();
+    } catch (galat) {
+      // Pool yang sudah tertutup tidak boleh menggagalkan proses test
+      console.error('Gagal menutup pool database:', galat.message);
+    }
+  }
 }

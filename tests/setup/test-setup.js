@@ -1,7 +1,7 @@
 // Setup per berkas test: menyiapkan lingkungan uji, memblokir jaringan keluar,
 // dan mengembalikan seluruh mock setelah tiap test agar tidak bocor.
-import { afterEach, vi } from 'vitest';
-import { siapkanLingkunganUji } from './lingkungan.js';
+import { afterAll, afterEach, vi } from 'vitest';
+import { bersihkanFolderAset, siapkanLingkunganUji } from './lingkungan.js';
 
 // Lingkungan dipasang sebelum modul aplikasi dimuat oleh berkas test
 siapkanLingkunganUji();
@@ -16,3 +16,6 @@ afterEach(function () {
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
+
+// Folder aset sementara milik berkas test ini dihapus setelah selesai
+afterAll(bersihkanFolderAset);

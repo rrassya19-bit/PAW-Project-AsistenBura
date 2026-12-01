@@ -1,6 +1,6 @@
 // Menguji middlewares/validasiMedia dan validasiIdMedia.
 // Mengapa: metadata media dan keberadaan berkas harus konsisten sebelum disimpan.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,12 +9,28 @@ import { buatReq, buatRes, buatNext } from '../../fixtures/http.js';
 const requireCjs = createRequire(import.meta.url);
 const { validasiMedia, validasiIdMedia } = requireCjs('../../../middlewares/validasiMedia');
 
+// Berkas contoh yang harus dibersihkan setelah setiap test
+let berkasDibuat = [];
+
 // Membuat berkas sementara untuk menguji pembersihan berkas yatim
 function buatBerkasSementara(nama) {
   const lokasi = path.join(process.env.ASET_DIR, nama);
   fs.writeFileSync(lokasi, 'uji');
+  berkasDibuat.push(lokasi);
   return lokasi;
 }
+
+afterEach(function () {
+  // Middleware mungkin sudah menghapus berkas; unlink dibuat toleran
+  berkasDibuat.forEach(function (lokasi) {
+    try {
+      fs.unlinkSync(lokasi);
+    } catch (galat) {
+      // Berkas sudah dihapus oleh kode yang diuji
+    }
+  });
+  berkasDibuat = [];
+});
 
 describe('validasiMedia', function () {
   it('meneruskan data media POST yang valid', function () {

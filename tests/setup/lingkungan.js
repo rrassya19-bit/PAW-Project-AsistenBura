@@ -14,6 +14,74 @@ const requireCjs = createRequire(import.meta.url);
 // Akar proyek dihitung dari lokasi berkas ini (tests/setup/lingkungan.js)
 const akarProyek = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
+// Folder sementara hanya dihapus bila dibuat oleh helper ini, bukan oleh pemilik
+let folderDibuat = false;
+let folderAktif = null;
+
+// Menghapus folder aset sementara milik proses test saat ini
+export function bersihkanFolderAset() {
+  if (!folderDibuat || !folderAktif) {
+    return;
+  }
+
+  const lokasi = folderAktif;
+  folderDibuat = false;
+  folderAktif = null;
+
+  try {
+    // Hanya folder yang dibuat helper ini yang disentuh
+    fs.rmSync(lokasi, { recursive: true, force: true });
+  } catch (galat) {
+    console.error('Gagal menghapus folder aset uji:', galat.message);
+  }
+
+  // Variabel lingkungan dikosongkan agar berkas test berikutnya membuat folder baru
+  if (process.env.ASET_DIR === lokasi) {
+    delete process.env.ASET_DIR;
+  }
+}
+
+// Menghapus folder bura-uji-* usang yang lebih tua dari sepuluh menit
+export function bersihkanFolderUsang() {
+  const batas = Date.now() - 10 * 60 * 1000;
+  const dasar = os.tmpdir();
+  let jumlah = 0;
+
+  let daftar = [];
+  try {
+    daftar = fs.readdirSync(dasar, { withFileTypes: true });
+  } catch (galat) {
+    console.error('Gagal membaca folder temp:', galat.message);
+    return 0;
+  }
+
+  for (const entri of daftar) {
+    // Hanya direktori dengan awalan khusus test yang boleh dihapus
+    if (!entri.isDirectory() || !entri.name.startsWith('bura-uji-')) {
+      continue;
+    }
+
+    const lokasi = path.join(dasar, entri.name);
+    try {
+      const info = fs.statSync(lokasi);
+      if (info.mtimeMs < batas) {
+        fs.rmSync(lokasi, { recursive: true, force: true });
+        jumlah += 1;
+      }
+    } catch (galat) {
+      // Folder yang sedang dipakai proses lain dilewati
+    }
+  }
+
+  if (jumlah > 0) {
+    console.log(`[test] Membersihkan ${jumlah} folder bura-uji-* usang.`);
+  }
+  return jumlah;
+}
+
+// Jaring pengaman bila afterAll tidak sempat berjalan
+process.once('exit', bersihkanFolderAset);
+
 // Menyiapkan lingkungan uji; aman dipanggil berulang dalam satu proses
 export function siapkanLingkunganUji() {
   // Mode test dipakai kode sumber untuk menonaktifkan hal yang tidak perlu
@@ -40,8 +108,10 @@ export function siapkanLingkunganUji() {
   process.env.GEMINI_MODEL = 'model-palsu';
 
   // Folder aset sementara agar unggahan media tidak menyentuh assets produksi
-  if (!process.env.ASET_DIR) {
+  if (!process.env.ASET_DIR || !fs.existsSync(process.env.ASET_DIR)) {
     process.env.ASET_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'bura-uji-'));
+    folderDibuat = true;
+    folderAktif = process.env.ASET_DIR;
   }
   fs.mkdirSync(process.env.ASET_DIR, { recursive: true });
 

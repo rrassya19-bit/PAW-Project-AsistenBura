@@ -5,7 +5,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { siapkanLingkunganUji } from './lingkungan.js';
+import {
+  bersihkanFolderAset,
+  bersihkanFolderUsang,
+  siapkanLingkunganUji,
+} from './lingkungan.js';
 
 // require bawaan Node dipakai untuk driver pg
 const requireCjs = createRequire(import.meta.url);
@@ -35,6 +39,9 @@ async function jalankanBerkas(klien, lokasi) {
 
 // Membuat database uji bila belum ada lalu menerapkan skema dan migrasi
 export default async function globalSetup() {
+  // Folder sementara dari run lama dibersihkan lebih dulu
+  bersihkanFolderUsang();
+
   // Lingkungan dipasang lebih dulu agar DB_HOST dan DB_PORT terbaca dari .env
   const { namaDatabase } = siapkanLingkunganUji();
 
@@ -94,4 +101,7 @@ export default async function globalSetup() {
   } finally {
     await klien.end();
   }
+
+  // Folder aset milik proses globalSetup tidak dipakai worker test
+  bersihkanFolderAset();
 }

@@ -2,8 +2,10 @@
 // Mengapa: rute admin membutuhkan sesi nyata, jadi login dilakukan lewat agen
 // supertest agar cookie `bura.sid` tersimpan otomatis.
 import request from 'supertest';
+import { afterAll } from 'vitest';
 import { createRequire } from 'node:module';
 import { kredensialAdmin } from '../fixtures/admin.js';
+import { tutupKoneksi } from './dbTest.js';
 
 // require bawaan Node dipakai agar app yang dimuat sama dengan proses server
 const requireCjs = createRequire(import.meta.url);
@@ -20,5 +22,8 @@ async function masukAdmin() {
   await agen.post('/api/admin/login').send(kredensialAdmin).expect(200);
   return agen;
 }
+
+// Setiap berkas integration menutup pool dan store sesi setelah selesai
+afterAll(tutupKoneksi);
 
 export { app, request, agenBaru, masukAdmin };
