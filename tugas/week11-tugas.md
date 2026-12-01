@@ -184,10 +184,9 @@ perilaku produksi.
 
 ## Bukti tangkapan layar
 
-Tiga berkas gambar berikut harus diambil dari akar repositori pada
-**1 Desember 2026** dan disimpan di `tugas/gambar/`. Berkas gambar belum
-tersedia di repositori ini; jangan membuat tangkapan layar palsu. Setelah
-diambil, tautan di bawah akan menampilkan gambar yang dimaksud.
+Tangkapan layar berikut sudah tersedia di `tugas/gambar/` dan diambil pada
+**1 Desember 2026** dari akar repositori. Semua gambar merupakan hasil eksekusi
+nyata, bukan gambar buatan.
 
 ### Bukti test unit
 
@@ -197,8 +196,8 @@ Tautan: [gambar/unit-testing.png](gambar/unit-testing.png)
 
 Perintah: `npm run test:unit`
 
-Bukti yang harus terlihat: minimal satu test lulus, `Test Files 31 passed (31)`,
-`Tests 272 passed (272)`, dan exit code 0.
+Bukti yang terlihat: daftar test unit, `Test Files 31 passed (31)`,
+`Tests 272 passed (272)`, dan tidak ada test gagal.
 
 ### Bukti test integrasi
 
@@ -208,8 +207,21 @@ Tautan: [gambar/integration-testing.png](gambar/integration-testing.png)
 
 Perintah: `npm run test:integration`
 
-Bukti yang harus terlihat: minimal dua berkas test dan sepuluh test lulus,
-`Test Files 8 passed (8)`, `Tests 82 passed (82)`, dan exit code 0.
+Bukti yang terlihat: beberapa berkas integration, termasuk
+`captionChat.test.js` (14 test), `admin.test.js` (11 test), `produk.test.js`
+(11 test), `caption.test.js` (10 test), dan ringkasan
+`Test Files 8 passed (8)`, `Tests 82 passed (82)`.
+
+### Bukti seluruh test
+
+![Bukti seluruh test](gambar/seluruh-test.png)
+
+Tautan: [gambar/seluruh-test.png](gambar/seluruh-test.png)
+
+Perintah: `npm test`
+
+Bukti yang terlihat: seluruh unit dan integration test selesai tanpa kegagalan,
+`Test Files 39 passed (39)`, dan `Tests 354 passed (354)`.
 
 ### Bukti cakupan
 
@@ -219,7 +231,9 @@ Tautan: [gambar/code-coverage.png](gambar/code-coverage.png)
 
 Perintah: `npm run test:coverage`
 
-Bukti yang harus terlihat: ringkasan cakupan dan exit code 0.
+Bukti yang terlihat: tabel cakupan per berkas dengan baris `All files`
+menunjukkan statements 90,95%, branches 81,01%, functions 94,58%, dan lines
+90,9%.
 
 | Metrik | Hasil |
 |---|---:|
@@ -241,24 +255,16 @@ Tanggal pengambilan: **1 Desember 2026**. Setelah test, periksa bahwa folder
 
 ## Rencana commit
 
-Belum ada commit yang dijalankan untuk perbaikan ini. Saran pengelompokan:
+Perbaikan test dan setup sudah masuk ke commit `0200498`
+(`Week11(test): stabilize test teardown and temporary cleanup`). Sisanya adalah
+pembaruan dokumentasi dan gambar bukti:
 
-1. `Week11(test): stabilize test teardown and temporary cleanup`
-   - `tests/setup/dbTest.js`
-   - `tests/setup/aplikasi.js`
-   - `tests/setup/lingkungan.js`
-   - `tests/setup/global-setup.js`
-   - `tests/setup/test-setup.js`
-   - `vitest.config.js`
-2. `Week11(test): cover session, admin, caption, and error statuses`
-   - `tests/unit/config/session.test.js`
-   - `tests/integration/admin.test.js`
-   - `tests/integration/caption.test.js`
-   - `tests/integration/captionChat.test.js`
-   - `tests/unit/middlewares/validasiMedia.test.js`
-3. `Week11(docs): refresh test report and screenshot placeholders`
-   - `tugas/week11-tugas.md`
-   - `tugas/gambar/.gitkeep`
+```bash
+git add tugas/week11-tugas.md tugas/gambar/.gitkeep
+git add tugas/gambar/unit-testing.png tugas/gambar/integration-testing.png
+git add tugas/gambar/seluruh-test.png tugas/gambar/code-coverage.png
+git commit -m "Week11(docs): add test screenshots and final report"
+```
 
 Jangan menambahkan `.env`, folder `coverage/`, laporan audit, atau folder temp ke
 commit.
