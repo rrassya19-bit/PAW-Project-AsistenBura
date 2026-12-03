@@ -1,6 +1,25 @@
 // Middleware validasi media untuk endpoint API dengan unggah berkas
 const { hapusBerkasBilaAda } = require('../utils/mediaBerkas');
 
+// Membaca urutan: hanya integer atau string digit (boleh negatif agar dapat
+// dibedakan dan ditolak dengan pesan khusus). Boolean, array, dan pecahan ditolak.
+function bacaUrutan(nilai) {
+  if (typeof nilai === 'number') {
+    return Number.isInteger(nilai) ? nilai : null;
+  }
+
+  if (typeof nilai === 'string') {
+    const teks = nilai.trim();
+    if (!/^-?\d+$/.test(teks)) {
+      return null;
+    }
+    const angka = Number(teks);
+    return Number.isInteger(angka) ? angka : null;
+  }
+
+  return null;
+}
+
 // Memvalidasi parameter :id media sebelum controller dijalankan
 function validasiIdMedia(req, res, next) {
   const teksId = String(req.params.id);
@@ -48,15 +67,17 @@ function validasiMedia(req, res, next) {
     kesalahan.push('Jenis wajib diisi');
   }
 
-  // Urutan harus bilangan bulat dan default nol bila dikosongkan
+  // Urutan harus bilangan bulat tidak negatif dan default nol bila dikosongkan
   const urutanMentah = body.urutan;
-  const urutanTeks =
-    typeof urutanMentah === 'string' ? urutanMentah.trim() : urutanMentah;
   let urutan = 0;
-  if (!(urutanTeks === '' || urutanTeks === null || urutanTeks === undefined)) {
-    urutan = Number(urutanTeks);
-    if (!Number.isInteger(urutan)) {
+  if (!(urutanMentah === '' || urutanMentah === null || urutanMentah === undefined)) {
+    const nilaiUrutan = bacaUrutan(urutanMentah);
+    if (nilaiUrutan === null) {
       kesalahan.push('Urutan harus bilangan bulat');
+    } else if (nilaiUrutan < 0) {
+      kesalahan.push('Urutan tidak boleh negatif');
+    } else {
+      urutan = nilaiUrutan;
     }
   }
 

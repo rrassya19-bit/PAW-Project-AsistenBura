@@ -8,3 +8,6 @@ assets/*
 !assets/menu/**
 .playwright-cli/
 coverage/
+tugas/tools/node_modules/
+database/
+scripts/

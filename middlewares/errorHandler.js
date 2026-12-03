@@ -6,6 +6,7 @@ const path = require('path');
 const kesalahanPengguna = {
   '22P02': 'Format data tidak sesuai',
   '22003': 'Angka di luar batas yang diizinkan',
+  '22021': 'Input mengandung karakter yang tidak didukung',
   '23502': 'Data wajib belum diisi',
   '23514': 'Nilai data tidak memenuhi ketentuan',
 };
@@ -21,8 +22,15 @@ function errorHandler(err, req, res, next) {
   let status = 500;
   let pesan = 'Terjadi kesalahan pada server';
 
-  // Kesalahan multer dipetakan ke status yang sesuai untuk unggahan
-  if (err.name === 'MulterError') {
+  // Kesalahan body-parser: JSON rusak menjadi 400, body terlalu besar menjadi 413
+  if (err.type === 'entity.parse.failed') {
+    status = 400;
+    pesan = 'Body JSON tidak valid';
+  } else if (err.type === 'entity.too.large') {
+    status = 413;
+    pesan = 'Ukuran body permintaan terlalu besar';
+  } else if (err.name === 'MulterError') {
+    // Kesalahan multer dipetakan ke status yang sesuai untuk unggahan
     if (err.code === 'LIMIT_FILE_SIZE') {
       status = 413;
       pesan = 'Ukuran berkas melebihi batas unggah';
@@ -36,8 +44,13 @@ function errorHandler(err, req, res, next) {
     pesan = kesalahanPengguna[err.code];
   }
 
-  // Detail internal cukup dicatat di terminal, tidak dibocorkan ke klien
-  console.error('Error ditangani:', err.message);
+  // Detail internal cukup dicatat di terminal, tidak dibocorkan ke klien.
+  // Pesan body-parser tidak dicetak mentah karena dapat memuat cuplikan body.
+  const pesanLog =
+    err.type === 'entity.parse.failed' || err.type === 'entity.too.large'
+      ? 'body permintaan tidak valid'
+      : err.message;
+  console.error('Error ditangani:', pesanLog);
 
   // Request API dibalas JSON
   if (req.path.startsWith('/api')) {
