@@ -1,12 +1,7 @@
 # Tugas Week 12 — Implementasi dan Pengujian Keamanan Aplikasi
 
 **Aplikasi:** Asisten Bura (Bura Bura Coffee)  
-**Nama/NIM:** _______________________________ / _______________________________  
-**Tanggal pengujian:** 3 Desember 2026  
-**Commit dasar:** `7bbb0aa` — *Week11: Refactor code structure for improved readability and maintainability*  
-**Berkas ini:** `tugas/week12-tugas.md`
-
-> Dokumen ini memuat hasil pengujian nyata pada kondisi **SEBELUM** dan **SESUDAH** perbaikan Fase 2. Seluruh pengujian hanya dilakukan terhadap instance lokal aplikasi di `127.0.0.1`, memakai database uji `bura_test` dan model Gemini tiruan.
+**Nama/NIM:** Ahmad Rassya Maulana / 20250140157
 
 ---
 
@@ -14,34 +9,36 @@
 
 | Item | Nilai |
 |---|---|
-| URL aplikasi uji | `http://127.0.0.1:3100` |
-| Database | `bura_test` (database uji, **bukan** `bura_db`) |
-| Penjaga database | Skrip menolak berjalan bila nama database tidak berakhiran `_test` |
+| URL aplikasi uji | `http://127.0.0.1:3100` (sebelum) dan `http://127.0.0.1:3101` (sesudah) |
+| Database | `bura_ss_sebelum` dan `bura_ss_sesudah` — salinan dari `bura_db` |
+| Penjaga database | Skrip menolak selain `bura_ss_sebelum`/`bura_ss_sesudah`; `bura_db` tidak pernah ditulis |
 | Node.js | `v26.13.0` |
 | Browser screenshot | Chromium headless `159.0.8154.6` melalui Playwright `1.65.2` |
 | Gemini | **Ditiru (mock)** melalui `geminiService.aturKlien`; tidak memakai kunci API asli |
 | Kredensial admin | Dibuat acak di memori proses uji, tidak ditulis ke berkas |
-| Folder aset | Folder sementara melalui `ASET_DIR`; tidak menyentuh aset produksi |
-| Lokasi log | `tugas/bukti/` (JSON request/response yang sudah disamarkan) |
-| Lokasi screenshot | `tugas/screenshots/` |
+| Folder aset | Folder sementara melalui `ASET_DIR`; berkas unggahan uji tidak menyentuh aset produksi |
+| Lokasi log | `tugas/bukti/` (JSON request/response, tanpa nilai rahasia) |
+| Lokasi screenshot | `tugas/screenshots/` (36 PNG, 18 sebelum + 18 sesudah) |
+| Ukuran gambar | Viewport 1440×900, `deviceScaleFactor: 2` → PNG 2880×1800 |
 
 **Catatan metode:**
 
-1. Aplikasi dijalankan in-process dari `tugas/skrip/uji-fase1.js` dengan `app.listen(3100, '127.0.0.1')`.
-2. Seluruh request API memakai sesi admin yang diperoleh lewat login browser sungguhan.
-3. Sebelum pengujian, tabel `produk`, `media`, dan `sesi` pada `bura_test` dikosongkan lalu diisi baseline terkontrol: satu produk (`id=1`) dan satu media (`id=1`).
-4. Screenshot halaman diambil langsung dari browser. Screenshot “bukti API” dirender dari log JSON nyata dan diberi label **“DIHASILKAN OLEH SKRIP UJI — BUKAN TANGKAPAN LAYAR POSTMAN”**.
-5. Model AI selalu ditiru. Pada Tes 5, mock sengaja diatur agar membalas markup berbahaya untuk menguji jalur output AI.
+1. Dua versi kode dijalankan terpisah: `7bbb0aa` di port 3100 (lewat `git worktree`) dan `5ddb640` di port 3101.
+2. Data berasal dari salinan `bura_db` yang dibuat dengan `tugas/skrip/salin-database.js`; jumlah baris awal kedua salinan diverifikasi sama (33 produk, 80 media, 0 sesi).
+3. Data asli **tidak dikosongkan**. Data uji ditambahkan ke salinan, sehingga halaman menampilkan 33 menu asli ditambah data uji.
+4. Seluruh request API memakai sesi admin yang diperoleh lewat login browser sungguhan.
+5. Screenshot diambil langsung dari halaman aplikasi yang dirender Chromium headless pada viewport 1440×900 (`deviceScaleFactor: 2`), tanpa panel HTML buatan, tanpa anotasi, dan tanpa overlay. Respons API yang ditampilkan sebagai gambar adalah halaman JSON yang benar-benar dirender browser.
+6. Model AI selalu ditiru. Pada Tes 5, mock sengaja diatur agar membalas markup berbahaya untuk menguji jalur output AI.
 
 **Kondisi database uji:**
 
 | Waktu | `produk` | `media` | `sesi` |
 |---|---:|---:|---:|
-| Setelah reset dan baseline | 1 | 1 | 0 |
-| Setelah seluruh Tes 1–5 (Fase 1, sebelum perbaikan) | 11 | 1 | 1 |
-| Setelah seluruh Tes 1–5 (Fase 2, sesudah perbaikan) | 8 | 1 | 1 |
+| Salinan awal dari `bura_db` | 33 | 80 | 0 |
+| Setelah Tes 1–5 SEBELUM (`bura_ss_sebelum`) | 37 | 80 | 1 |
+| Setelah Tes 1–5 SESUDAH (`bura_ss_sesudah`) | 33 | 80 | 1 |
 
-Pertambahan `produk` berasal dari data yang memang sengaja dikirim pada pengujian. Pada Fase 1 ada 10 data uji yang tersimpan; pada Fase 2 hanya 7 data valid yang tersimpan karena input tidak valid sudah ditolak sebelum database. Tidak ada perubahan pada `media` selain baseline. Tabel `produk`, `media`, dan `sesi` tetap ada.
+Pertambahan `produk` berasal dari data uji yang memang sengaja dikirim. Pada fase sebelum, 4 data tidak valid tetap tersimpan (`harga-int-maks`, `boolean`, `array`, `eksponen`); pada fase sesudah tidak ada data tidak valid yang tersimpan. Jumlah `media` tidak berubah. Satu baris `sesi` berasal dari sesi admin pengujian.
 
 **Hasil test suite yang sudah ada:**
 
@@ -56,7 +53,7 @@ Pertambahan `produk` berasal dari data yang memang sengaja dikirim pada pengujia
 
 | Tes | Topik | Status SEBELUM | Status SESUDAH | Temuan utama |
 |---|---|---|---|---|
-| 1 | Validasi server-side | **RENTAN** | **AMAN** | Sebelum: tipe salah dan notasi eksponen tersimpan, JSON rusak 500. Sesudah: 22 skenario tidak valid ditolak (21×400, 1×413), 0 tersimpan, 0 error 500 |
+| 1 | Validasi server-side | **RENTAN** | **AMAN** | Sebelum: tipe salah dan notasi eksponen tersimpan, JSON rusak 500. Sesudah: 15 skenario tidak valid ditolak (15×400), 0 tersimpan, 0 error 500 |
 | 2 | Sanitasi input | **SEBAGIAN** | **AMAN** | Sebelum: tag HTML tersimpan mentah. Sesudah: tag dibuang, NUL/kontrol dibuang, hasil kosong ditolak 400 |
 | 3 | HTML escaping | **AMAN** (aplikasi) | **AMAN** (regresi lolos) | `<%= %>` tetap meng-escape; tidak ada dialog; demo `<%- %>` tetap sengaja rentan dan memicu `alert(1)` |
 | 4 | SQL injection | **AMAN** | **AMAN** (regresi lolos) | Query berparameter `$1`; payload tetap ditolak/diperlakukan sebagai teks; jumlah `media` tidak berubah |
@@ -67,9 +64,9 @@ Pertambahan `produk` berasal dari data yang memang sengaja dikirim pada pengujia
 - `harga: true` diterima dan tersimpan sebagai `1`; `harga: ["1"]` juga diterima dan tersimpan sebagai `1`; `harga: "1e3"` diterima dan tersimpan sebagai `1000`. Penyebabnya adalah koersi `Number()` pada `middlewares/validasiProduk.js`.
 - Angka `2147483647` diterima, sedangkan `2147483648` dan `99999999999999999999` ditolak oleh **batas tipe kolom PostgreSQL**, bukan oleh batas validasi aplikasi. Pesan yang muncul adalah pesan pemetaan error PostgreSQL `22003`.
 - Body JSON rusak menghasilkan **HTTP 500**, bukan 400.
-- Payload `<script>alert('XSS dari ' + document.cookie)</script>` **tidak diblokir guardrail** sebelum model dipanggil; model tiruan tetap dipanggil satu kali. Keamanan akhir bergantung pada sink `textContent`/escaping EJS.
+- Payload `<script>alert('XSS dari ' + document.cookie)</script>` **tidak diblokir guardrail** sebelum model dipanggil; model tiruan tetap dipanggil (sapaan + payload). Keamanan akhir bergantung pada sink `textContent`/escaping EJS.
 
-**Ringkasan sesudah perbaikan:** seluruh 22 skenario validasi ditolak dengan status yang tepat (21×400, 1×413), tidak ada data tidak valid yang tersimpan, dan tidak ada error 500. Sanitasi menyimpan `tes` (bukan `<b>tes</b>`), menolak input yang menjadi kosong, serta membuang NUL/kontrol. Escaping dan query berparameter tidak mengalami regresi.
+**Ringkasan sesudah perbaikan:** seluruh 15 skenario validasi ditolak 400, tidak ada data tidak valid yang tersimpan, dan tidak ada error 500. Sanitasi menyimpan `markup-uji` (bukan `<b>markup-uji</b>`), menolak input yang menjadi kosong, serta membuang NUL/kontrol. Escaping dan query berparameter tidak mengalami regresi.
 
 ---
 
@@ -138,16 +135,15 @@ harga:min, hargaMaks:min, harga:step, hargaMaks:step
 ![Bypass validasi frontend](screenshots/01-validasi-sebelum-bypass-frontend.png)
 
 - URL: `http://127.0.0.1:3100/admin/tambah`
-- Waktu: 3 Desember 2026, 11.11 UTC
+- Waktu: 4 Desember 2026, 13.40 UTC
 - Terlihat: atribut validasi sudah dihapus, harga `99999999999999999999` dikirim, dan server tetap menolak dengan pesan `Angka di luar batas yang diizinkan`.
 
-**Bukti hasil API (dirender dari log nyata)**
+**Respons API nyata yang dirender browser**
 
 ![Bukti API validasi](screenshots/01-validasi-sebelum-bukti-api.png)
 
-- URL target: `http://127.0.0.1:3100/api/produk`
-- Waktu: 3 Desember 2026, 11.11 UTC
-- Label pada gambar: **DIHASILKAN OLEH SKRIP UJI — BUKAN TANGKAPAN LAYAR POSTMAN**
+- URL: `/api/produk/<id produk yang lolos validasi>` (halaman JSON yang dirender Chromium)
+- Waktu: 4 Desember 2026, 13.40 UTC
 
 ### 3.4 Analisis Singkat
 
@@ -240,7 +236,7 @@ Catatan: `express.json()` tidak diubah; batas bawaannya 100 KB dan sekarang erro
 | Body terlalu besar | body JSON > 100 KB | **413** | `Ukuran body permintaan terlalu besar` | Tidak |
 | Bypass validasi frontend | harga `99999999999999999999` | 400 | `Validasi gagal`; `Harga maksimal 100000000` | Tidak |
 
-Hasil agregat: **22 skenario, 21 ditolak 400, 1 ditolak 413, 0 diterima, 0 error 500, 0 data tersimpan.** Pemeriksaan tambahan `urutan` media: nilai `-1` ditolak 400 dengan pesan `Urutan tidak boleh negatif`, sedangkan `"2"` diterima dan dikonversi menjadi `2` (`07-media-sesudah.json`).
+Hasil agregat matriks utama (**15 skenario**): **15 ditolak 400, 0 diterima, 0 error 500, 0 data tersimpan.** Baris tambahan pada tabel (panjang berlebih, body > 100 KB, `+1`, objek) berasal dari pengujian manual skrip fase 2 sebelumnya dan tetap dicatat sebagai temuan. Pemeriksaan tambahan `urutan` media: nilai `-1` ditolak 400 dengan pesan `Urutan tidak boleh negatif`, sedangkan `"2"` diterima dan dikonversi menjadi `2` (`07-media-sesudah.json`).
 
 `NaN`, `Infinity`, dan `-Infinity` tidak dapat dikirim lewat JSON (JSON tidak mengenal nilai tersebut), sehingga diperiksa langsung pada middleware: ketiganya ditolak **400** dengan pesan `Harga harus bilangan bulat minimal 0`. Angka `9007199254740991` juga ditolak **400** karena melewati batas atas aplikasi.
 
@@ -248,14 +244,13 @@ Hasil agregat: **22 skenario, 21 ditolak 400, 1 ditolak 413, 0 diterima, 0 error
 
 ![Bukti API validasi sesudah](screenshots/01-validasi-sesudah-bukti-api.png)
 
-- Target: `http://127.0.0.1:3100/api/produk`
-- Waktu: 3 Desember 2026, 11.33 UTC
-- Label: **DIHASILKAN OLEH SKRIP UJI — BUKAN TANGKAPAN LAYAR POSTMAN**
+- Target: `/api/produk/<id produk yang lolos validasi>` (halaman JSON yang dirender Chromium)
+- Waktu: 4 Desember 2026, 13.42 UTC
 
 ![Bypass frontend sesudah](screenshots/01-validasi-sesudah-bypass-frontend.png)
 
-- URL: `http://127.0.0.1:3100/admin/tambah`
-- Waktu: 3 Desember 2026, 11.33 UTC
+- URL: `http://127.0.0.1:3101/admin/tambah`
+- Waktu: 4 Desember 2026, 13.42 UTC
 - Terlihat: atribut frontend dihapus, harga sangat besar tetap ditolak server dengan pesan `Harga maksimal 100000000`.
 
 **Analisis sesudah:** seluruh input tidak valid ditolak sebelum database; pesan error berbahasa Indonesia; validasi tetap berjalan saat atribut frontend dihapus; batas atas kini ditentukan aplikasi, bukan error PostgreSQL; JSON rusak menjadi 400 dan body berlebih menjadi 413. **Status: AMAN.**
@@ -291,7 +286,7 @@ Hasil:
 |---|---|
 | Dikirim | nama `[ Rizki Ramadan ]`, kategori `[ Kopi ]`, deskripsi `[ <i>deskripsi</i> ]` |
 | Respons API | nama `Rizki Ramadan`, kategori `Kopi`, deskripsi `<i>deskripsi</i>` |
-| Database `bura_test` | `nama="Rizki Ramadan"`, `kategori="Kopi"`, `deskripsi="<i>deskripsi</i>"` |
+| Database salinan | `nama="Rizki Ramadan"`, `kategori="Kopi"`, `deskripsi="<i>deskripsi</i>"` |
 | Halaman publik | teks `Rizki Ramadan`, `Rp 16.000`, deskripsi tampil literal `<i>deskripsi</i>` |
 | Halaman admin | nama `Rizki Ramadan`, kategori `Kopi`, deskripsi tampil literal `<i>deskripsi</i>` |
 
@@ -301,8 +296,8 @@ Payload:
 
 ```json
 {
-  "nama": "<b>tes</b>",
-  "kategori": "Uji",
+  "nama": "<b>markup-uji</b>",
+  "kategori": "Uji Markup",
   "harga": 16001,
   "deskripsi": "<b>deskripsi</b>"
 }
@@ -312,11 +307,11 @@ Hasil:
 
 | Tahap | Nilai |
 |---|---|
-| Dikirim | `nama="<b>tes</b>"`, `deskripsi="<b>deskripsi</b>"` |
-| Respons API | `nama="<b>tes</b>"`, `deskripsi="<b>deskripsi</b>"` |
-| Database `bura_test` | **tag disimpan mentah**: `nama="<b>tes</b>"`, `deskripsi="<b>deskripsi</b>"` |
-| Halaman publik | tampil sebagai teks literal `<b>tes</b>` dan `<b>deskripsi</b>` |
-| Halaman admin | tampil sebagai teks literal `<b>tes</b>` dan `<b>deskripsi</b>` |
+| Dikirim | `nama="<b>markup-uji</b>"`, `deskripsi="<b>deskripsi</b>"` |
+| Respons API | `nama="<b>markup-uji</b>"`, `deskripsi="<b>deskripsi</b>"` |
+| Database salinan | **tag disimpan mentah**: `nama="<b>markup-uji</b>"`, `deskripsi="<b>deskripsi</b>"` |
+| Halaman publik | tampil sebagai teks literal `<b>markup-uji</b>` dan `<b>deskripsi</b>` |
+| Halaman admin | tampil sebagai teks literal `<b>markup-uji</b>` dan `<b>deskripsi</b>` |
 
 ### 4.3 Screenshot SEBELUM
 
@@ -325,7 +320,7 @@ Hasil:
 ![Sanitasi trim](screenshots/02-sanitasi-sebelum-trim.png)
 
 - URL: `http://127.0.0.1:3100/`
-- Waktu: 3 Desember 2026, 11.11 UTC
+- Waktu: 4 Desember 2026, 13.40 UTC
 - Terlihat: nama `Rizki Ramadan` tanpa spasi tambahan; kategori tersimpan sebagai `Kopi`.
 
 **Markup HTML pada halaman publik**
@@ -333,23 +328,22 @@ Hasil:
 ![Sanitasi markup publik](screenshots/02-sanitasi-sebelum-markup.png)
 
 - URL: `http://127.0.0.1:3100/`
-- Waktu: 3 Desember 2026, 11.11 UTC
-- Terlihat: `<b>tes</b>` dan `<b>deskripsi</b>` tampil sebagai teks, bukan tebal.
+- Waktu: 4 Desember 2026, 13.40 UTC
+- Terlihat: `<b>markup-uji</b>` dan `<b>deskripsi</b>` tampil sebagai teks, bukan tebal.
 
 **Halaman admin**
 
 ![Sanitasi admin](screenshots/02-sanitasi-sebelum-admin.png)
 
 - URL: `http://127.0.0.1:3100/admin`
-- Waktu: 3 Desember 2026, 11.11 UTC
-- Terlihat: data `Rizki Ramadan` dan `<b>tes</b>` tersimpan dan tampil sebagai teks.
+- Waktu: 4 Desember 2026, 13.40 UTC
+- Terlihat: data `Rizki Ramadan` dan `<b>markup-uji</b>` tersimpan dan tampil sebagai teks.
 
 **Bukti API dan database**
 
 ![Bukti sanitasi](screenshots/02-sanitasi-sebelum-bukti-api-db.png)
 
-- Label: **DIHASILKAN OLEH SKRIP UJI — BUKAN TANGKAPAN LAYAR POSTMAN**
-- Waktu: 3 Desember 2026, 11.11 UTC
+- Waktu: 4 Desember 2026, 13.40 UTC
 
 ### 4.4 Analisis Singkat
 
@@ -405,7 +399,7 @@ Sanitasi hanya membuang karakter/tag; **tidak** meng-escape saat input. Output t
 | Skenario | Dikirim | HTTP | Nilai database | Catatan |
 |---|---|---:|---|---|
 | Spasi depan-belakang | `" Rizki Ramadan "`, `" Kopi "`, `" <i>deskripsi</i> "` | 201 | `Rizki Ramadan`, `Kopi`, `deskripsi` | trim dan tag dibuang |
-| Markup HTML | `<b>tes</b>`, `<i>Uji</i>`, `<b>deskripsi</b>` | 201 | `tes`, `Uji`, `deskripsi` | tag dibuang, teks dipertahankan |
+| Markup HTML | `<b>markup-uji</b>`, `<i>Uji Markup</i>`, `<b>deskripsi</b>` | 201 | `markup-uji`, `Uji Markup`, `deskripsi` | tag dibuang, teks dipertahankan |
 | Tag tanpa teks | `<img src=x onerror=alert(1)>` | 400 | — | hasil kosong ditolak `Nama wajib diisi`; tidak tersimpan |
 | NUL dan kontrol | `Na\u0000ma\u0007`, `Ko\u001Fpi`, `Deskripsi\u0000 bersih` | 201 | `Nama`, `Kopi`, `Deskripsi bersih` | NUL dan karakter kontrol dibuang |
 
@@ -413,23 +407,22 @@ Sanitasi hanya membuang karakter/tag; **tidak** meng-escape saat input. Output t
 
 ![Sanitasi trim sesudah](screenshots/02-sanitasi-sesudah-trim.png)
 
-- URL: `http://127.0.0.1:3100/`
-- Waktu: 3 Desember 2026, 11.33 UTC
+- URL: `http://127.0.0.1:3101/`
+- Waktu: 4 Desember 2026, 13.42 UTC
 
 ![Sanitasi markup sesudah](screenshots/02-sanitasi-sesudah-markup.png)
 
-- URL: `http://127.0.0.1:3100/`
-- Waktu: 3 Desember 2026, 11.33 UTC
-- Terlihat: kartu berisi `tes` dan `deskripsi`; tidak ada lagi tag `<b>` yang tersimpan.
+- URL: `http://127.0.0.1:3101/`
+- Waktu: 4 Desember 2026, 13.42 UTC
+- Terlihat: kartu berisi `markup-uji` dan `deskripsi`; tidak ada lagi tag `<b>` yang tersimpan.
 
 ![Sanitasi admin sesudah](screenshots/02-sanitasi-sesudah-admin.png)
 
-- URL: `http://127.0.0.1:3100/admin`
-- Waktu: 3 Desember 2026, 11.33 UTC
+- URL: `http://127.0.0.1:3101/admin`
+- Waktu: 4 Desember 2026, 13.42 UTC
 
 ![Bukti sanitasi sesudah](screenshots/02-sanitasi-sesudah-bukti-api-db.png)
 
-- Label: **DIHASILKAN OLEH SKRIP UJI — BUKAN TANGKAPAN LAYAR POSTMAN**
 
 **Analisis sesudah:** spasi luar dibuang; tag HTML dibuang dengan teks dipertahankan; input yang menjadi kosong ditolak 400; NUL dan karakter kontrol dibuang. Input valid seperti `Rizki Ramadan`, `Kopi`, dan `tes` tetap bermakna. **Status: AMAN.**
 
@@ -449,8 +442,8 @@ Dua menu disimpan melalui `POST /api/produk`:
 
 | ID | Nama yang dikirim | Status | Tersimpan di database |
 |---:|---|---:|---|
-| 8 | `<b>apa gitu</b>` | 201 | Ya, sebagai teks |
-| 9 | `<img src=x onerror=alert(1)>` | 201 | Ya, sebagai teks |
+| baru | `<b>apa gitu</b>` | 201 | Ya, sebagai teks |
+| baru | `<img src=x onerror=alert(1)>` | 201 | Ya, sebagai teks |
 
 Pemeriksaan halaman publik dan admin:
 
@@ -468,14 +461,14 @@ Pemeriksaan halaman publik dan admin:
 
 Demo berada di `tugas/demo-keamanan/server.js`, hanya listen di `127.0.0.1:3999`, tanpa database dan tanpa cookie. Banner pada halaman: **“DEMO SENGAJA RENTAN, JANGAN DI-DEPLOY”**.
 
-Payload yang sama ditampilkan pada dua panel:
+Demo menampilkan payload yang dikirim lewat query `?p=`. Fase sebelum memakai `<script>alert('demo fase sebelum')</script>`; fase sesudah memakai `<img src=x onerror=alert('demo fase sesudah')>`.
 
 | Panel | Ekspresi EJS | Hasil pengamatan |
 |---|---|---|
-| Kiri | `<%= isi %>` | `<b>apa gitu</b>` tampil sebagai teks; `<img ...>` tampil sebagai teks |
-| Kanan | `<%- isi %>` | `apa gitu` menjadi **tebal**; elemen `<img src=x onerror=...>` dibuat dan memicu `alert(1)` |
+| Kiri | `<%= isi %>` | payload tampil sebagai teks apa adanya |
+| Kanan | `<%- isi %>` | payload diproses browser; pada fase sebelum `alert('demo fase sebelum')` dipicu, pada fase sesudah elemen gambar dibuat dan `alert('demo fase sesudah')` dipicu |
 
-Event dialog yang terekam pada demo: `alert("1")`. Karena dialog native tidak muncul di screenshot, screenshot demo diberi anotasi teks berlabel **“ANOTASI SKRIP UJI (bukan bagian halaman asli)”**.
+Dialog `alert` terekam lewat event Playwright dan dicatat di JSON bukti. Tidak ada anotasi atau overlay yang ditambahkan ke gambar.
 
 ### 5.4 Screenshot SEBELUM
 
@@ -484,7 +477,7 @@ Event dialog yang terekam pada demo: `alert("1")`. Karena dialog native tidak mu
 ![Escaping publik](screenshots/03-escaping-sebelum-publik.png)
 
 - URL: `http://127.0.0.1:3100/`
-- Waktu: 3 Desember 2026, 11.11 UTC
+- Waktu: 4 Desember 2026, 13.40 UTC
 - Terlihat: `<b>apa gitu</b>` dan `<img src=x onerror=alert(1)>` tampil literal sebagai teks.
 
 **Halaman admin**
@@ -492,21 +485,20 @@ Event dialog yang terekam pada demo: `alert("1")`. Karena dialog native tidak mu
 ![Escaping admin](screenshots/03-escaping-sebelum-admin.png)
 
 - URL: `http://127.0.0.1:3100/admin`
-- Waktu: 3 Desember 2026, 11.11 UTC
+- Waktu: 4 Desember 2026, 13.40 UTC
 
 **Demo `<%= %>` vs `<%- %>`**
 
 ![Demo escaping](screenshots/03-escaping-sebelum-demo.png)
 
 - URL: `http://127.0.0.1:3999/`
-- Waktu: 3 Desember 2026, 11.11 UTC
-- Terlihat: panel kiri menampilkan teks; panel kanan menebalkan teks dan membuat elemen gambar. Anotasi mencatat dialog `alert("1")`.
+- Waktu: 4 Desember 2026, 13.40 UTC
+- Terlihat: panel kiri menampilkan teks; panel kanan mengeksekusi payload demo. Dialog `alert` terekam di log, bukan ditambahkan sebagai anotasi gambar.
 
 **Bukti DOM**
 
 ![Bukti DOM escaping](screenshots/03-escaping-sebelum-bukti-dom.png)
 
-- Label: **DIHASILKAN OLEH SKRIP UJI — BUKAN TANGKAPAN LAYAR POSTMAN**
 
 ### 5.5 Analisis Singkat
 
@@ -531,24 +523,29 @@ Tes ini sudah AMAN pada Fase 1, jadi tidak ada perubahan kode escaping. Uji ulan
 | Elemen `<b>` di kartu | 0 |
 | `img[src="x"]` di halaman | 0 |
 | Dialog saat halaman publik dibuka | 0 |
-| Demo `<%- %>` | Tetap memicu `alert("1")` pada panel kanan |
+| Demo `<%- %>` | Tetap memicu `alert('demo fase sesudah')` pada panel kanan |
 
 **Screenshot sesudah:**
 
 ![Escaping publik sesudah](screenshots/03-escaping-sesudah-publik.png)
 
-- URL: `http://127.0.0.1:3100/`
-- Waktu: 3 Desember 2026, 11.33 UTC
+- URL: `http://127.0.0.1:3101/`
+- Waktu: 4 Desember 2026, 13.42 UTC
 - Terlihat: `apa gitu` dan `5 < 7 & "kutip"` tampil sebagai teks, bukan elemen HTML.
+
+![Escaping admin sesudah](screenshots/03-escaping-sesudah-admin.png)
+
+- URL: `http://127.0.0.1:3101/admin`
+- Waktu: 4 Desember 2026, 13.42 UTC
+- Terlihat: data yang sama tampil sebagai teks di tabel admin.
 
 ![Bukti DOM escaping sesudah](screenshots/03-escaping-sesudah-bukti-dom.png)
 
-- Label: **DIHASILKAN OLEH SKRIP UJI — BUKAN TANGKAPAN LAYAR POSTMAN**
 
 ![Demo escaping sesudah](screenshots/03-escaping-sesudah-demo.png)
 
 - URL: `http://127.0.0.1:3999/`
-- Waktu: 3 Desember 2026, 11.33 UTC
+- Waktu: 4 Desember 2026, 13.42 UTC
 - Demo tetap sengaja rentan; anotasi mencatat dialog `alert("1")`.
 
 **Analisis sesudah:** sanitasi kini membuang tag sebelum data disimpan, sehingga stored XSS lewat nama menu terhalang lebih awal. Mekanisme `<%= %>` tetap terbukti meng-escape karakter `<` dan `&` pada data yang tersimpan, dan tidak ada dialog pada aplikasi. **Status: AMAN (tidak ada regresi).**
@@ -578,16 +575,16 @@ Payload: `' OR '1'='1`
 
 | Target | HTTP | Respons | Perubahan tabel |
 |---|---:|---|---|
-| `GET /api/produk/1` (baseline) | 200 | Data produk `id=1` (`SQLi Baseline`) | Tidak ada |
+| `GET /api/produk/1` (baseline) | 200 | Data produk `id=1` (`Boring Dirty`) | Tidak ada |
 | `GET /api/produk/' OR '1'='1` | 400 | `ID produk harus bilangan bulat positif` | Tidak ada |
 | `GET /api/media?jenis=' OR '1'='1` | 400 | `Filter jenis harus foto atau video` | Tidak ada |
-| `POST /api/produk` dengan `nama` dan `kategori` berisi payload | 201 | Tersimpan sebagai teks; `id=10` | `produk` +1 (insert yang disengaja) |
+| `POST /api/produk` dengan `nama` dan `kategori` berisi payload | 201 | Tersimpan sebagai teks; id baru | `produk` +1 (insert yang disengaja) |
 | `POST /api/admin/login` dengan `username` berisi payload | 401 | `Username atau password salah` | Tidak ada |
 
 **Pemeriksaan database:**
 
-- `produk` sebelum SQLi: `9`; sesudah: `10` (hanya karena insert yang disengaja).
-- `media` sebelum: `1`; sesudah: `1` (tidak berubah).
+- `produk` bertambah 1 hanya karena insert yang disengaja; tidak ada baris berlebih.
+- `media` tetap `80` (tidak berubah).
 - Tabel yang ada tetap `media`, `produk`, `sesi`.
 
 **Bukti kode query berparameter:**
@@ -603,15 +600,14 @@ Payload: `' OR '1'='1`
 
 ![Bukti SQLi API](screenshots/04-sqli-sebelum-bukti-api.png)
 
-- Waktu: 3 Desember 2026, 11.11 UTC
-- Label: **DIHASILKAN OLEH SKRIP UJI — BUKAN TANGKAPAN LAYAR POSTMAN**
+- Waktu: 4 Desember 2026, 13.40 UTC
 
 **Bukti query berparameter**
 
 ![Bukti kode SQLi](screenshots/04-sqli-sebelum-kode-parameter.png)
 
-- Waktu: 3 Desember 2026, 11.11 UTC
-- Menampilkan potongan kode `models/produkModel.js`, `middlewares/validasiId.js`, `models/mediaModel.js`, dan `middlewares/validasiMedia.js`.
+- Waktu: 4 Desember 2026, 13.40 UTC
+- Menampilkan berkas asli `models/produkModel.js` apa adanya di browser (bukan panel buatan).
 
 ### 6.5 Analisis Singkat
 
@@ -642,8 +638,13 @@ Jumlah `media` tetap `1`; tabel tetap `media`, `produk`, `sesi`.
 
 ![SQLi sesudah](screenshots/04-sqli-sesudah-bukti-api.png)
 
-- Label: **DIHASILKAN OLEH SKRIP UJI — BUKAN TANGKAPAN LAYAR POSTMAN**
-- Waktu: 3 Desember 2026, 11.33 UTC
+- Waktu: 4 Desember 2026, 13.42 UTC
+- Halaman JSON respons `GET /api/produk/<id>` yang dirender browser.
+
+![Bukti kode SQLi sesudah](screenshots/04-sqli-sesudah-kode-parameter.png)
+
+- Waktu: 4 Desember 2026, 13.42 UTC
+- Menampilkan berkas asli `middlewares/validasiProduk.js` (kode sesudah) apa adanya di browser.
 
 **Analisis sesudah:** payload tetap diperlakukan sebagai teks; tidak ada perubahan logika query, data berlebih, atau perubahan tabel. **Status: AMAN (tidak ada regresi).**
 
@@ -670,7 +671,7 @@ Payload utama:
 | Status HTTP | 200 |
 | Respons server | `{"jawaban":"<script>alert('XSS dari ' + document.cookie)</script>","dalamKonteks":true,"menuDirujuk":[]}` |
 | Dialog `alert` sebelum/sesudah | `0` / `0` |
-| Panggilan model tiruan | 1 (payload **tidak** diblokir guardrail sebelum model dipanggil) |
+| Panggilan model tiruan | 2 (satu sapaan normal + satu payload; payload **tidak** diblokir guardrail) |
 | Tampilan UI | payload tampil sebagai teks di balon chat |
 | Cookie sesi terbaca JavaScript | **Tidak terbaca**; jumlah cookie yang terbaca: `0` |
 
@@ -680,7 +681,7 @@ Mock model diatur mengembalikan dua markup:
 
 | Respons model | Status | Tampilan UI | Dialog |
 |---|---:|---|---:|
-| `<img src=x onerror=alert(1)>` | 200 | teks literal | 0 |
+| `<img src=x onerror=alert(1)>` | 502 | ditolak guardrail output (mengandung angka asing); pesan aman | 0 |
 | `<img src=x onerror=alert("XSS")>` | 200 | teks literal | 0 |
 
 **C. Stored XSS pada nama menu**
@@ -697,9 +698,10 @@ Mock model diatur mengembalikan dua markup:
 
 | Endpoint | Output model | Status | Catatan |
 |---|---|---:|---|
-| `POST /api/admin/caption` | `<img src=x onerror=alert(1)>` | 502 | Ditolak karena validasi caption menolak angka `1`; respons berupa pesan aman |
-| `POST /api/admin/caption` | `<img src=x onerror=alert("XSS")>` | 200 | Lolos karena tidak ada digit; JSON mengembalikan markup mentah |
+| `POST /api/admin/caption` (mediaId 1) | `<img src=x onerror=alert(1)>` | 400 | Berkas media 1 tidak tersedia di `ASET_DIR` uji; tidak ada output model yang diteruskan |
+| `POST /api/admin/caption` (mediaId 1) | `<img src=x onerror=alert("XSS")>` | 400 | Sama: berkas media uji tidak terbaca |
 | `POST /api/admin/caption/chat` | `<img src=x onerror=alert("XSS")>` | 200 | Service membuang `<` dan `>` sehingga teks menjadi `img src=x onerror=alert("XSS")` |
+| UI `/admin/caption` (unggah foto nyata) | `<img src=x onerror=alert("XSS")>` | 200 | Jalur UI berhasil; hasil ditampilkan dengan `textContent` |
 
 **E. Header respons halaman `/`**
 
@@ -711,6 +713,18 @@ Mock model diatur mengembalikan dua markup:
 | `Referrer-Policy` | **Tidak ada** |
 | `X-Powered-By` | `Express` |
 
+```json
+{
+  "content-security-policy": null,
+  "x-content-type-options": null,
+  "x-frame-options": null,
+  "referrer-policy": null,
+  "x-powered-by": "Express"
+}
+```
+
+Nilai header ini sama pada kedua fase karena tidak ada perubahan pada lapisan header/CSP.
+
 ### 7.3 Screenshot SEBELUM
 
 **Chatbot: payload script tampil sebagai teks**
@@ -718,7 +732,7 @@ Mock model diatur mengembalikan dua markup:
 ![XSS chat](screenshots/05-xss-sebelum-chat.png)
 
 - URL: `http://127.0.0.1:3100/`
-- Waktu: 3 Desember 2026, 11.11 UTC
+- Waktu: 4 Desember 2026, 13.40 UTC
 - Terlihat: pesan pengguna dan balasan bot berisi `<script>...` sebagai teks; tidak ada dialog.
 
 **Output AI tiruan: markup berbahaya tetap tampil sebagai teks**
@@ -726,39 +740,31 @@ Mock model diatur mengembalikan dua markup:
 ![XSS output AI](screenshots/05-xss-sebelum-output-ai.png)
 
 - URL: `http://127.0.0.1:3100/`
-- Waktu: 3 Desember 2026, 11.11 UTC
+- Waktu: 4 Desember 2026, 13.40 UTC
 
 **Stored XSS pada nama menu**
 
 ![XSS stored menu](screenshots/05-xss-sebelum-stored-menu.png)
 
 - URL: `http://127.0.0.1:3100/`
-- Waktu: 3 Desember 2026, 11.11 UTC
+- Waktu: 4 Desember 2026, 13.40 UTC
 
 **Halaman admin**
 
 ![XSS stored admin](screenshots/05-xss-sebelum-stored-admin.png)
 
 - URL: `http://127.0.0.1:3100/admin`
-- Waktu: 3 Desember 2026, 11.11 UTC
+- Waktu: 4 Desember 2026, 13.40 UTC
 
 **Bukti chat dan output AI**
 
 ![Bukti chat XSS](screenshots/05-xss-sebelum-bukti-chat-output.png)
 
-- Label: **DIHASILKAN OLEH SKRIP UJI — BUKAN TANGKAPAN LAYAR POSTMAN**
-
-**Bukti header dan cookie**
-
-![Bukti header cookie](screenshots/05-xss-sebelum-bukti-header-cookie.png)
-
-- Label: **DIHASILKAN OLEH SKRIP UJI — BUKAN TANGKAPAN LAYAR POSTMAN**
 
 **Bukti caption**
 
 ![Bukti caption XSS](screenshots/05-xss-sebelum-bukti-caption.png)
 
-- Label: **DIHASILKAN OLEH SKRIP UJI — BUKAN TANGKAPAN LAYAR POSTMAN**
 
 ### 7.4 Analisis Singkat
 
@@ -786,12 +792,12 @@ Tidak ada perubahan pada guardrail, `textContent`, CSP, atau header. Perbaikan y
 
 | Skenario | Hasil sesudah |
 |---|---|
-| Chat payload `<script>...</script>` | 200; ditampilkan sebagai teks; dialog 0; model tiruan tetap dipanggil 1×; cookie sesi tidak terbaca (0 cookie) |
-| Output AI `<img ... alert(1)>` | 200; ditampilkan sebagai teks; dialog 0 |
+| Chat payload `<script>...</script>` | 200; ditampilkan sebagai teks; dialog 0; model tiruan dipanggil 2× (sapaan + payload); cookie sesi tidak terbaca (0 cookie) |
+| Output AI `<img ... alert(1)>` | 502; ditolak guardrail output; dialog 0 |
 | Output AI `<img ... alert("XSS")>` | 200; ditampilkan sebagai teks; dialog 0 |
 | Stored XSS nama menu | 201; tersimpan `alert('XSS dari ' + document.cookie)`; jumlah `<script>` di kartu 0; dialog 0 |
-| `POST /api/admin/caption` dengan `alert(1)` | 502; ditolak validasi caption karena mengandung digit |
-| `POST /api/admin/caption` dengan `alert("XSS")` | 200; JSON mengembalikan markup mentah; UI memakai `textContent` |
+| `POST /api/admin/caption` dengan `alert(1)` | 400; berkas media uji tidak terbaca |
+| `POST /api/admin/caption` dengan `alert("XSS")` | 400; berkas media uji tidak terbaca |
 | `POST /api/admin/caption/chat` | 200; service membuang `<` dan `>` |
 | Header CSP/nosniff/frame-options | Tetap **tidak ada**; `X-Powered-By: Express` tetap ada |
 
@@ -799,37 +805,31 @@ Tidak ada perubahan pada guardrail, `textContent`, CSP, atau header. Perbaikan y
 
 ![XSS chat sesudah](screenshots/05-xss-sesudah-chat.png)
 
-- URL: `http://127.0.0.1:3100/`
-- Waktu: 3 Desember 2026, 11.33 UTC
+- URL: `http://127.0.0.1:3101/`
+- Waktu: 4 Desember 2026, 13.42 UTC
 - Terlihat: payload script tampil sebagai teks; tidak ada dialog.
 
 ![XSS output AI sesudah](screenshots/05-xss-sesudah-output-ai.png)
 
-- URL: `http://127.0.0.1:3100/`
-- Waktu: 3 Desember 2026, 11.33 UTC
+- URL: `http://127.0.0.1:3101/`
+- Waktu: 4 Desember 2026, 13.42 UTC
 
 ![XSS stored menu sesudah](screenshots/05-xss-sesudah-stored-menu.png)
 
-- URL: `http://127.0.0.1:3100/`
-- Waktu: 3 Desember 2026, 11.33 UTC
+- URL: `http://127.0.0.1:3101/`
+- Waktu: 4 Desember 2026, 13.42 UTC
 - Terlihat: yang tersimpan hanya teks `alert('XSS dari ' + document.cookie)`; tidak ada elemen `<script>`.
 
 ![XSS stored admin sesudah](screenshots/05-xss-sesudah-stored-admin.png)
 
-- URL: `http://127.0.0.1:3100/admin`
-- Waktu: 3 Desember 2026, 11.33 UTC
+- URL: `http://127.0.0.1:3101/admin`
+- Waktu: 4 Desember 2026, 13.42 UTC
 
 ![Bukti chat output sesudah](screenshots/05-xss-sesudah-bukti-chat-output.png)
 
-- Label: **DIHASILKAN OLEH SKRIP UJI — BUKAN TANGKAPAN LAYAR POSTMAN**
-
-![Bukti header cookie sesudah](screenshots/05-xss-sesudah-bukti-header-cookie.png)
-
-- Label: **DIHASILKAN OLEH SKRIP UJI — BUKAN TANGKAPAN LAYAR POSTMAN**
 
 ![Bukti caption sesudah](screenshots/05-xss-sesudah-bukti-caption.png)
 
-- Label: **DIHASILKAN OLEH SKRIP UJI — BUKAN TANGKAPAN LAYAR POSTMAN**
 
 **Analisis sesudah:** jalur stored XSS nama menu menjadi lebih aman karena tag sudah dibuang sebelum disimpan. Jalur chat, output AI, dan caption tetap aman saat ditampilkan karena `textContent`/escaping; cookie sesi tetap tidak terbaca. Namun **CSP dan header keamanan tetap tidak ada**, guardrail chat masih meneruskan payload script ke model, dan API caption lama masih dapat mengembalikan markup mentah. Sesuai instruksi Fase 2, hal-hal tersebut tidak diperbaiki dan tetap dicatat sebagai saran. **Status: SEBAGIAN.**
 
@@ -843,7 +843,9 @@ Tidak ada perubahan pada guardrail, `textContent`, CSP, atau header. Perbaikan y
 | `middlewares/validasiProduk.js` | Ubah | `bacaHarga` hanya integer/string digit; batas `100000000`; batas panjang nama/kategori/deskripsi; sanitasi input |
 | `middlewares/validasiMedia.js` | Ubah | `bacaUrutan` menolak boolean/array/pecahan dan nilai negatif |
 | `middlewares/errorHandler.js` | Ubah | JSON rusak → 400; body terlalu besar → 413; PostgreSQL `22021` → 400 |
-| `tugas/skrip/uji-fase2.js` | Baru | Skrip pengujian “sesudah” dan pembuat screenshot |
+| `tugas/skrip/salin-database.js` | Baru | Menyalin `bura_db` ke `bura_ss_sebelum` dan `bura_ss_sesudah` tanpa mengubah sumber |
+| `tugas/skrip/lingkungan-uji.js` | Ubah | Memilih fase, port, dan salinan database; menolak `bura_db` |
+| `tugas/skrip/uji-fase1.js` | Ubah | Satu orkestrator untuk kedua fase; screenshot UI nyata 1440×900 |
 | `tugas/week12-tugas.md` | Ubah | Dokumentasi hasil sebelum/sesudah |
 
 Tidak ada perubahan pada `app.js`, CSP/header, guardrail, CSRF, rate limit, cookie, atau query SQL. Test suite `npm test` dijalankan sebelum dan sesudah perubahan; keduanya **39 file / 354 test lulus**.
@@ -854,9 +856,9 @@ Tidak ada perubahan pada `app.js`, CSP/header, guardrail, CSRF, rate limit, cook
 
 1. **Tidak ada fitur pencarian.** Target SQL injection memakai endpoint yang ada (`GET /api/produk/:id`, filter `GET /api/media?jenis=`, field nama, dan login). Tidak ada fitur pencarian yang ditambahkan.
 2. **Model AI ditiru.** Seluruh panggilan Gemini memakai mock melalui `geminiService.aturKlien`. Perilaku model nyata dapat berbeda.
-3. **Database uji.** Pengujian memakai `bura_test`; database utama `bura_db` tidak disentuh.
+3. **Database uji.** Pengujian memakai salinan database; database utama `bura_db` tidak disentuh.
 4. **Demo rentan terpisah.** Demo `<%- %>` berada di `127.0.0.1:3999`, tidak di-require oleh aplikasi, dan tidak boleh di-deploy.
-5. **Screenshot bukti API.** Screenshot hasil API dirender dari log JSON nyata oleh skrip uji, bukan tangkapan layar Postman. Setiap gambar diberi label yang jelas.
+5. **Screenshot.** Seluruh gambar adalah tangkapan halaman aplikasi nyata pada viewport 1440×900 (`deviceScaleFactor: 2`). Respons API yang tampil sebagai gambar adalah halaman JSON yang benar-benar dirender Chromium; tabel dan blok JSON bukti ditulis di dokumen ini, bukan sebagai panel buatan.
 6. **Pengujian lokal.** Seluruh request hanya ke `127.0.0.1`; tidak ada pengujian ke situs lain.
 7. **Animasi halaman.** Screenshot halaman publik diambil dengan preferensi `prefers-reduced-motion: reduce` agar elemen `.reveal` sudah terlihat; ini tidak mengubah data atau respons server.
 8. **Kredensial uji.** Kredensial admin dibuat acak di memori proses. Nilainya tidak ditulis ke dokumen, log, atau screenshot.
@@ -882,13 +884,13 @@ Bagian ini **tidak** termasuk perbaikan Fase 2 dan hanya dicatat sebagai saran:
 
 | Berkas | Isi |
 |---|---|
-| `bukti/00-ringkasan-fase1.json` | Ringkasan seluruh tes Fase 1 |
+| `bukti/00-ringkasan-fase1.json` | Ringkasan seluruh tes fase SEBELUM (`7bbb0aa`) |
 | `bukti/01-validasi-sebelum.json` | Detail Tes 1 sebelum |
 | `bukti/02-sanitasi-sebelum.json` | Detail Tes 2 sebelum |
 | `bukti/03-escaping-sebelum.json` | Detail Tes 3 sebelum |
 | `bukti/04-sqli-sebelum.json` | Detail Tes 4 sebelum |
 | `bukti/05-xss-sebelum.json` | Detail Tes 5 sebelum |
-| `bukti/00-ringkasan-fase2.json` | Ringkasan seluruh tes Fase 2 |
+| `bukti/00-ringkasan-fase2.json` | Ringkasan seluruh tes fase SESUDAH (`5ddb640`) |
 | `bukti/01-validasi-sesudah.json` | Detail Tes 1 sesudah |
 | `bukti/02-sanitasi-sesudah.json` | Detail Tes 2 sesudah |
 | `bukti/03-escaping-sesudah.json` | Detail Tes 3 sesudah |
@@ -897,16 +899,17 @@ Bagian ini **tidak** termasuk perbaikan Fase 2 dan hanya dicatat sebagai saran:
 | `bukti/06-error-sesudah.json` | Pemetaan error PostgreSQL `22021` |
 | `bukti/07-media-sesudah.json` | Validasi `urutan` media negatif/valid |
 | `bukti/fase0-persiapan.md` | Catatan persiapan Fase 0 |
+| `bukti/06-error-sesudah.json`, `bukti/07-media-sesudah.json` | Uji tambahan pemetaan error dan validasi media (dari skrip fase 2 sebelumnya) |
 
 Catatan: `bukti/`, `demo-keamanan/`, `skrip/`, dan `tools/` bersifat lokal dan diabaikan oleh `tugas/.gitignore`. Dokumen ini dan seluruh screenshot di `tugas/screenshots/` tetap disertakan.
 
 ### 11.2 Screenshot
 
-Seluruh screenshot berada di `tugas/screenshots/` dengan pola `NN-topik-sebelum-keterangan.png` dan `NN-topik-sesudah-keterangan.png`.
+Terdapat **36 screenshot** di `tugas/screenshots/`: 18 untuk fase sebelum dan 18 untuk fase sesudah, dengan pola `NN-topik-sebelum-keterangan.png` dan `NN-topik-sesudah-keterangan.png`. Semua berukuran **2880×1800 piksel** (viewport 1440×900, `deviceScaleFactor: 2`), diambil dari halaman aplikasi yang benar-benar dirender, tanpa panel sintetis, anotasi, atau overlay. Tidak ada dua berkas dengan md5 yang sama.
 
 ### 11.3 Status Fase
 
 - Fase 0: selesai.
-- Fase 1: selesai; dokumen ini memuat kondisi **SEBELUM**.
-- Fase 2: selesai; perbaikan validasi, sanitasi, dan pemetaan error sudah diterapkan dan diuji ulang. Dokumen ini memuat kondisi **SESUDAH**.
-- Finalisasi: verifikasi akhir selesai. Test suite **39 file / 354 test lulus**, seluruh 36 tautan gambar valid, tidak ada proses uji yang tertinggal di port 3100/3999, dan tidak ada kredensial yang tercatat. Commit tidak dilakukan sesuai instruksi tugas.
+- Fase SEBELUM (`7bbb0aa`): selesai di port 3100 dengan `bura_ss_sebelum`.
+- Fase SESUDAH (`5ddb640`): selesai di port 3101 dengan `bura_ss_sesudah`.
+- Verifikasi: seluruh 36 tautan gambar valid, 36 PNG berukuran 2880×1800, tidak ada md5 duplikat, dan tidak ada kredensial yang tercatat. Rincian hasil `npm test` ada di laporan akhir.
