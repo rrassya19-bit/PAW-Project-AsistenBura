@@ -293,23 +293,25 @@
         indikator.remove();
 
         if (!respons.ok) {
-          // Batas laju memakai pesan khusus tanpa tombol ulang
+          // Pesan aman dari server dipakai bila tersedia, misalnya saat fitur
+          // belum dikonfigurasi atau kuota layanan sedang habis
+          const galat = await bacaJson(respons);
+          const pesanServer =
+            galat && typeof galat.pesan === 'string' && galat.pesan.trim()
+              ? galat.pesan.trim()
+              : '';
+          // Batas laju tidak memakai tombol ulang agar pengguna tidak spam
           if (respons.status === 429) {
-            tambahGalat('Terlalu banyak pertanyaan. Coba lagi sebentar.', false);
+            tambahGalat(pesanServer || 'Terlalu banyak pertanyaan. Coba lagi sebentar.', false);
             return;
           }
-          // Kesalahan validasi menampilkan pesan dari server
+          // Kesalahan validasi memakai pesan dari server
           if (respons.status === 400) {
-            const galat = await bacaJson(respons);
-            const pesanServer =
-              galat && typeof galat.pesan === 'string' && galat.pesan
-                ? galat.pesan
-                : 'Pesan tidak dapat dikirim.';
-            tambahGalat(pesanServer, false);
+            tambahGalat(pesanServer || 'Pesan tidak dapat dikirim.', false);
             return;
           }
-          // Galat server lain dan 5xx dapat dicoba ulang
-          tambahGalat('Maaf, pesan belum terkirim.', true);
+          // Galat server lain dapat dicoba ulang; pesan server tetap dipakai
+          tambahGalat(pesanServer || 'Maaf, pesan belum terkirim.', true);
           return;
         }
 
