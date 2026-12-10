@@ -175,6 +175,26 @@ function ekstrakTeks(respons) {
   return teks;
 }
 
+// Mencatat jumlah token dari respons Gemini tanpa isi percakapan
+function catatToken(respons) {
+  // Metadata dibaca dengan aman bila SDK tidak menyediakannya
+  const meta = respons && respons.usageMetadata ? respons.usageMetadata : null;
+  // Tanpa metadata tidak ada yang dicatat
+  if (!meta) {
+    return;
+  }
+  // Nilai yang bukan angka dianggap nol
+  const angka = function (nilai) {
+    return typeof nilai === 'number' ? nilai : 0;
+  };
+  // Hanya angka dan nama model yang dicatat, bukan prompt atau jawaban
+  console.log(
+    `[gemini] provider=google model=${gemini.konfigurasi.model} ` +
+      `token masuk=${angka(meta.promptTokenCount)} keluar=${angka(meta.candidatesTokenCount)} ` +
+      `total=${angka(meta.totalTokenCount)}`
+  );
+}
+
 // Memanggil model Gemini dengan instruksi sistem, konten, dan konfigurasi keluaran
 async function hasilkanKonten({ instruksiSistem, konten, konfigurasi }) {
   // Klien diambil lebih dulu agar galat konfigurasi cepat terdeteksi
@@ -225,6 +245,8 @@ async function hasilkanKonten({ instruksiSistem, konten, konfigurasi }) {
             abortSignal: pengendali.signal,
           },
         });
+        // Jumlah token dicatat sebelum teks diperiksa
+        catatToken(respons);
         // Teks diekstrak dengan pemeriksaan kandidat dan finishReason
         return ekstrakTeks(respons);
       } catch (galat) {
