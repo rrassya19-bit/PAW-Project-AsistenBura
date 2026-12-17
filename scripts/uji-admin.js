@@ -9,6 +9,9 @@ if (!modeAnak) {
   process.env.SESSION_SECRET = require('crypto').randomBytes(48).toString('hex');
 }
 
+// Skrip uji manual tidak boleh memicu notifikasi Telegram sungguhan
+process.env.TELEGRAM_BOT_ENABLED = 'false';
+
 // Nilai uji disimpan agar pemindaian kebocoran tidak bergantung pada perubahan sementara
 const rahasiaUji = process.env.SESSION_SECRET || '';
 const sandiUji = process.env.ADMIN_PASSWORD || '';

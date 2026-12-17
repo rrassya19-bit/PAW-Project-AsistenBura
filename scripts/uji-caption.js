@@ -5,6 +5,8 @@ process.env.ADMIN_USER = 'uji';
 process.env.ADMIN_PASSWORD = 'sandi-uji-12345';
 process.env.SESSION_SECRET = require('crypto').randomBytes(48).toString('hex');
 process.env.CAPTION_BATAS_PER_MENIT = '1000';
+// Skrip uji manual tidak boleh memicu notifikasi Telegram sungguhan
+process.env.TELEGRAM_BOT_ENABLED = 'false';
 
 const fs = require('fs');
 const os = require('os');

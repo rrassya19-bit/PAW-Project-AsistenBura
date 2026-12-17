@@ -1,6 +1,6 @@
 // Controller halaman: menyiapkan data dari model untuk template EJS
 const config = require('../config');
-const produkModel = require('../models/produkModel');
+const menuService = require('../services/menuService');
 const mediaModel = require('../models/mediaModel');
 const { formatRupiah, formatRentangHarga, formatWaktu } = require('../utils/formatter');
 const { kelompokkanProduk } = require('../utils/kelompokKategori');
@@ -20,8 +20,8 @@ function konteksHalaman() {
 // GET / -> beranda dengan menu dari database dan media dari tabel media
 async function home(req, res, next) {
   try {
-    // Seluruh data menu diambil dari database melalui model
-    const daftarProduk = await produkModel.ambilSemua();
+    // Seluruh data menu diambil melalui layanan menu bersama
+    const daftarProduk = await menuService.ambilSemua();
 
     // Menu dikelompokkan per kategori lewat util
     const kategoriMenu = kelompokkanProduk(daftarProduk);

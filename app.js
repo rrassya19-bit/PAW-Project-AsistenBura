@@ -9,6 +9,8 @@ const { pool, cekKoneksi } = require('./config/database');
 const routes = require('./routes');
 const { sessionMiddleware } = require('./config/session');
 const { periksaKonfigurasi } = require('./utils/kredensialAdmin');
+const { pesanGalatAman } = require('./utils/telegramFormat');
+const botTelegram = require('./bot/bot');
 const requestLogger = require('./middlewares/requestLogger');
 const notFound = require('./middlewares/notFound');
 const errorHandler = require('./middlewares/errorHandler');
@@ -50,10 +52,65 @@ app.use(notFound);
 // Middleware error dipasang paling bawah
 app.use(errorHandler);
 
+// Memasang penghentian rapi untuk sinyal proses lalu meneruskan sinyal ke diri sendiri
+function pasangPenangananSinyal(server) {
+  const daftarSinyal = ['SIGINT', 'SIGTERM', 'SIGUSR2'];
+  const penanganan = {};
+  let sedangBerhenti = false;
+
+  daftarSinyal.forEach(function (namaSinyal) {
+    penanganan[namaSinyal] = function () {
+      // Sinyal beruntun saat proses sedang berhenti diabaikan
+      if (sedangBerhenti) {
+        return;
+      }
+      sedangBerhenti = true;
+
+      (async function () {
+        try {
+          // Bot dihentikan lebih dulu agar polling tidak berjalan saat proses tutup
+          await botTelegram.hentikan();
+
+          // Koneksi HTTP ditutup dengan rapi
+          await new Promise(function (selesai) {
+            if (!server || typeof server.close !== 'function') {
+              selesai();
+              return;
+            }
+            server.close(function () {
+              selesai();
+            });
+            if (typeof server.closeIdleConnections === 'function') {
+              server.closeIdleConnections();
+            }
+          });
+
+          // Pool database ditutup terakhir
+          await pool.end();
+          console.log('Server dihentikan');
+        } catch (galat) {
+          console.error(
+            'Gagal menghentikan server: ' +
+              pesanGalatAman(galat, process.env.TELEGRAM_BOT_TOKEN || '')
+          );
+        } finally {
+          // Penanganan milik proses ini dilepas lalu sinyal diteruskan ke diri sendiri
+          daftarSinyal.forEach(function (nama) {
+            process.removeListener(nama, penanganan[nama]);
+          });
+          process.kill(process.pid, namaSinyal);
+        }
+      })();
+    };
+    process.on(namaSinyal, penanganan[namaSinyal]);
+  });
+}
+
 // Menjalankan server lalu memeriksa koneksi database tanpa menghentikan server bila gagal
 function jalankanServer() {
+  let server = null;
   // Server mendengarkan port dari konfigurasi
-  app.listen(config.port, async () => {
+  server = app.listen(config.port, async () => {
     // Alamat server dicetak tanpa nilai rahasia apa pun
     console.log(`Server berjalan di http://localhost:${config.port}`);
 
@@ -89,20 +146,20 @@ function jalankanServer() {
     } else {
       console.log('Database gagal terhubung, periksa konfigurasi koneksi');
     }
+
+    // Bot Telegram dimulai dari titik masuk server yang memanggil listen
+    await botTelegram.mulai();
   });
+
+  // Penghentian rapi dipasang hanya saat server benar-benar berjalan
+  pasangPenangananSinyal(server);
+  return server;
 }
 
 // Server hanya dijalankan bila berkas ini dieksekusi langsung, bukan saat di-require pengujian
 if (require.main === module) {
   // Menjalankan server seperti npm start dan npm run dev
   jalankanServer();
-
-  // Menutup pool database saat server dihentikan dengan Ctrl+C
-  process.on('SIGINT', async () => {
-    await pool.end();
-    console.log('Server dihentikan');
-    process.exit(0);
-  });
 }
 
 // Ekspor app agar skrip pengujian dapat menjalankannya di dalam proses

@@ -9,6 +9,8 @@ process.env.CHAT_BATAS_PER_MENIT = '1000';
 process.env.CHAT_BATAS_PER_HARI = '1000';
 process.env.CHAT_BATAS_GLOBAL_PER_HARI = '1000';
 process.env.CAPTION_BATAS_PER_MENIT = '1000';
+// Skrip uji manual tidak boleh memicu notifikasi Telegram sungguhan
+process.env.TELEGRAM_BOT_ENABLED = 'false';
 
 const app = require('../app');
 const gemini = require('../config/gemini');

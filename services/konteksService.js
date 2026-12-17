@@ -1,7 +1,7 @@
 // Service konteks: menyusun teks konteks dari database dan konfigurasi kedai
 // Hasil disimpan di memori paling lama 60 detik agar tidak query berulang
 const config = require('../config');
-const produkModel = require('../models/produkModel');
+const menuService = require('./menuService');
 const mediaModel = require('../models/mediaModel');
 const { formatRentangHarga } = require('../utils/formatter');
 
@@ -35,7 +35,7 @@ async function bangunKonteks() {
 
   // Seluruh produk dan media diambil paralel dari model
   const [daftarProduk, daftarMedia] = await Promise.all([
-    produkModel.ambilSemua(),
+    menuService.ambilSemua(),
     mediaModel.ambilSemua(),
   ]);
 

@@ -1,6 +1,6 @@
 // Controller halaman admin: menyiapkan data produk dan media untuk area terproteksi
 const config = require('../config');
-const produkModel = require('../models/produkModel');
+const menuService = require('../services/menuService');
 const mediaModel = require('../models/mediaModel');
 const { formatRupiah, formatRentangHarga } = require('../utils/formatter');
 const { ambilInisial } = require('../utils/inisial');
@@ -28,8 +28,8 @@ function tampilkanTidakDitemukan(res) {
 // GET /admin -> daftar seluruh produk dari database
 async function daftar(req, res, next) {
   try {
-    // Seluruh produk diambil dari database melalui model
-    const daftarProduk = await produkModel.ambilSemua();
+    // Seluruh produk diambil melalui layanan menu bersama
+    const daftarProduk = await menuService.ambilSemua();
 
     res.render('admin/daftar', {
       judul: 'Kelola Menu',
@@ -51,7 +51,7 @@ async function daftar(req, res, next) {
 async function formTambah(req, res, next) {
   try {
     // Kategori unik dipakai sebagai pilihan datalist pada form
-    const daftarKategori = await produkModel.ambilKategori();
+    const daftarKategori = await menuService.ambilKategori();
 
     res.render('admin/form', {
       judul: 'Tambah Produk',
@@ -76,14 +76,14 @@ async function formUbah(req, res, next) {
       return tampilkanTidakDitemukan(res);
     }
 
-    // Produk diambil langsung dari database
-    const produk = await produkModel.ambilBerdasarkanId(id);
+    // Produk diambil melalui layanan menu bersama
+    const produk = await menuService.ambilBerdasarkanId(id);
     if (!produk) {
       return tampilkanTidakDitemukan(res);
     }
 
     // Kategori unik dipakai sebagai pilihan datalist pada form
-    const daftarKategori = await produkModel.ambilKategori();
+    const daftarKategori = await menuService.ambilKategori();
 
     return res.render('admin/form', {
       judul: 'Ubah Produk',

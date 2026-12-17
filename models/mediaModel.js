@@ -350,6 +350,35 @@ async function getAll() {
   };
 }
 
+// Ringkasan jumlah foto, video, dan seluruh media
+async function ambilRingkasan() {
+  const hasil = await query(
+    `SELECT COUNT(*)::int AS total,
+            COUNT(*) FILTER (WHERE jenis = 'foto')::int AS foto,
+            COUNT(*) FILTER (WHERE jenis = 'video')::int AS video
+     FROM media`
+  );
+  const baris = hasil.rows[0] || {};
+  return {
+    total: Number(baris.total) || 0,
+    foto: Number(baris.foto) || 0,
+    video: Number(baris.video) || 0,
+  };
+}
+
+// Mengambil sejumlah media terbaru berdasarkan waktu dibuat lalu id
+async function ambilTerbaru(batas) {
+  const limit = Number.isInteger(batas) && batas > 0 ? batas : 3;
+  const hasil = await query(
+    `SELECT ${kolomMedia}
+     FROM media
+     ORDER BY created_at DESC, id DESC
+     LIMIT $1`,
+    [limit]
+  );
+  return hasil.rows.map(petakanBaris);
+}
+
 module.exports = {
   ambilSemua,
   ambilBerdasarkanId,
@@ -360,4 +389,6 @@ module.exports = {
   cekAdaBerkas,
   berkasDirujuk,
   getAll,
+  ambilRingkasan,
+  ambilTerbaru,
 };

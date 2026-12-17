@@ -615,6 +615,26 @@ Kesalahan validasi media dibalas `400`:
 
 Berkas dengan ekstensi, mimetype, atau isi yang tidak cocok dibalas `400` dan berkasnya dihapus. Berkas yang melebihi batas ukuran dibalas `413` dengan pesan seperti `Ukuran foto maksimal 5 MB`.
 
+## Integrasi Telegram
+
+Aplikasi dapat mengirim notifikasi perubahan menu ke Telegram dan menerima perintah admin lewat bot long polling. Bot hanya aktif bila `TELEGRAM_BOT_TOKEN` dan `TELEGRAM_CHAT_ID` diisi serta `TELEGRAM_BOT_ENABLED` tidak bernilai `false`. Tanpa webhook.
+
+| Variabel | Keterangan |
+| --- | --- |
+| `TELEGRAM_BOT_TOKEN` | Token dari BotFather. Kosong berarti bot nonaktif. |
+| `TELEGRAM_CHAT_ID` | Chat ID admin. Kosong dengan token terisi berarti mode setup untuk mengambil Chat ID lewat `/id`. |
+| `TELEGRAM_BOT_ENABLED` | Opsional. Nilai `false` menonaktifkan bot dan notifikasi walau token terisi. |
+
+Perintah admin yang tersedia: `/start`, `/help`, `/id`, `/menu`, `/harga`, `/cari`, `/kategori`, `/termurah`, `/termahal`, `/stok`, `/media`, `/status`, `/habis`, dan `/ada`. Hanya Chat ID admin yang boleh memakai perintah selain `/start` dan `/id`.
+
+Catatan:
+
+- Jangan menulis token asli di repositori, laporan, atau screenshot. `.env` sudah diabaikan Git.
+- Satu token hanya boleh dipakai satu proses polling. Proses kedua akan berhenti dan mencatat `ada proses lain memakai token ini`.
+- Saat `NODE_ENV=test`, bot nonaktif. Skrip seed dan skrip uji yang berjalan di dalam proses tidak mengirim notifikasi.
+- Untuk `npm run uji` terhadap server terpisah, jalankan server uji dengan `TELEGRAM_BOT_ENABLED=false` bila tidak ingin notifikasi terkirim.
+- Laporan lengkap ada di [tugas/week14-tugas.md](tugas/week14-tugas.md) dan daftar screenshot di [tugas/screenshots/week14/DAFTAR-SCREENSHOT.md](tugas/screenshots/week14/DAFTAR-SCREENSHOT.md).
+
 ## Cara Menguji
 
 ### Uji otomatis API
