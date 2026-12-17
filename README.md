@@ -625,7 +625,18 @@ Aplikasi dapat mengirim notifikasi perubahan menu ke Telegram dan menerima perin
 | `TELEGRAM_CHAT_ID` | Chat ID admin. Kosong dengan token terisi berarti mode setup untuk mengambil Chat ID lewat `/id`. |
 | `TELEGRAM_BOT_ENABLED` | Opsional. Nilai `false` menonaktifkan bot dan notifikasi walau token terisi. |
 
-Perintah admin yang tersedia: `/start`, `/help`, `/id`, `/menu`, `/harga`, `/cari`, `/kategori`, `/termurah`, `/termahal`, `/stok`, `/media`, `/status`, `/habis`, dan `/ada`. Hanya Chat ID admin yang boleh memakai perintah selain `/start` dan `/id`.
+Perintah admin yang tersedia: `/start`, `/help`, `/id`, `/menu`, `/harga`, `/cari`, `/kategori`, `/termurah`, `/termahal`, `/stok`, `/media`, `/status`, `/habis`, dan `/ada`. Hanya Chat ID admin yang boleh memakai perintah selain `/start` dan `/id`. Pada mode lengkap, bot mendaftarkan 14 perintah lewat `setMyCommands` hanya untuk chat admin; tidak perlu `/setcommands` manual ke BotFather.
+
+Fitur utama:
+
+- Semua balasan memakai parse mode HTML, nilai dinamis di-escape, harga memakai `formatHarga`/`formatRentangHarga`, dan pesan panjang dipecah maksimal 4096 karakter tanpa merusak tag HTML.
+- `/start` dan `/help` menampilkan panel `Panel Pengelola` dengan kelompok Menu, Stok, Sistem, dan Info serta maksimal satu contoh per kelompok. `/help` menambahkan daftar lengkap 14 perintah.
+- `/menu` menampilkan ringkasan kategori beserta rentang harga dan tombol inline kategori, ditambah tombol aksi `Stok`, `Status`, dan `Kembali`. Setiap klik callback diperiksa admin dan dijawab.
+- Argumen kosong atau terlalu panjang dibalas pesan penggunaan dengan contoh `Ketik ...`, misalnya `Ketik /harga dirty latte`. Perintah tak dikenal dibalas singkat dengan arahan `/help`.
+- Notifikasi menu baru, diubah, dan dihapus memakai judul `✅ Menu Baru`, `✏️ Menu Diubah`, dan `🗑️ Menu Dihapus`; perubahan field ditampilkan sebagai `<s>nilai lama</s> → <b>nilai baru</b>` dengan sumber dan waktu miring.
+- Pertanyaan chatbot yang belum terjawab (`dalamKonteks !== true`) dinotifikasi ke admin maksimal 5 kali per jam; kelebihan dihitung dan disebut pada notifikasi berikutnya. Galat teknis, kuota habis, batas laju, injeksi, luar topik, dan validasi gagal tidak menghasilkan notifikasi.
+- Login admin yang gagal 5 kali dalam 10 menit memicu notifikasi `🚨 Login Admin Gagal Berulang` sekali per periode 10 menit tanpa username, password, cookie, atau token. Pembatas login lama tetap 5 percobaan per 15 menit.
+- Semua notifikasi dikirim fire-and-forget; kegagalan Telegram tidak mengubah respons web dan token disamarkan di log.
 
 Catatan:
 

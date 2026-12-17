@@ -10,6 +10,9 @@ const menuService = requireCjs('../../services/menuService');
 const keamanan = requireCjs('../../bot/handlers/keamanan');
 const umum = requireCjs('../../bot/handlers/umum');
 const perintahMenu = requireCjs('../../bot/handlers/menu');
+const daftarPerintah = requireCjs('../../bot/daftarPerintah');
+const callback = requireCjs('../../bot/handlers/callback');
+const database = requireCjs('../../config/database');
 
 const KUNCI = ['TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'TELEGRAM_BOT_ENABLED'];
 const awal = {};
@@ -105,6 +108,8 @@ beforeEach(function () {
   vi.spyOn(menuService, 'termahal').mockResolvedValue([]);
   vi.spyOn(menuService, 'ringkasanMedia').mockResolvedValue({ total: 0, foto: 0, video: 0 });
   vi.spyOn(menuService, 'mediaTerbaru').mockResolvedValue([]);
+  vi.spyOn(menuService, 'hitungMenu').mockResolvedValue(4);
+  vi.spyOn(database.pool, 'query').mockResolvedValue({ rows: [{ now: new Date() }] });
 });
 
 afterEach(function () {
@@ -133,11 +138,14 @@ describe('/menu', function () {
     expect(parameter.parse_mode).toBe('HTML');
     expect(parameter.disable_web_page_preview).toBe(true);
     expect(parameter.link_preview_options).toEqual({ is_disabled: true });
-    expect(parameter.text).toContain('Ringkasan Menu Bura Bura Coffee');
-    expect(parameter.text).toContain('Total: 4 menu dalam 3 kategori');
-    expect(parameter.text).toContain('Kopi &amp; Teh');
+    expect(parameter.text).toContain('☕ <b>Menu Bura Bura Coffee</b>');
+    expect(parameter.text).toContain('4 menu · 3 kategori');
+    expect(parameter.text).toContain('☕ <b>Kopi &amp; Teh</b> · 2 menu');
     expect(parameter.text).toContain('Rp 20.000 – Rp 35.000');
-    expect(parameter.text).toContain('Makanan &lt;Panas&gt;');
+    expect(parameter.text).toContain('☕ <b>Makanan &lt;Panas&gt;</b> · 1 menu');
+    expect(parameter.text).toContain(
+      '<i>Ketuk kategori di bawah untuk melihat isinya.</i>'
+    );
     expect(parameter.reply_markup).toEqual({
       inline_keyboard: [
         [
@@ -145,6 +153,11 @@ describe('/menu', function () {
           { text: 'Non Coffee (1)', callback_data: 'menu:1' },
         ],
         [{ text: 'Makanan <Panas> (1)', callback_data: 'menu:2' }],
+        [
+          { text: 'Stok', callback_data: 'menu:stok' },
+          { text: 'Status', callback_data: 'menu:status' },
+          { text: 'Kembali', callback_data: 'menu:kembali' },
+        ],
       ],
     });
   });
@@ -176,12 +189,13 @@ describe('/menu', function () {
     expect(ambilTeksReply(ctx)).toContain('Menu untuk kategori "&lt;tidakada&gt;" tidak ditemukan.');
   });
 
-  it('menolak argumen lebih dari 50 karakter dengan pesan penggunaan', async function () {
+  it('menolak argumen lebih dari 50 karakter dengan pesan penggunaan dan contoh', async function () {
     const ctx = buatCtxPesan({ text: '/menu ' + 'a'.repeat(51) });
     await umum.tanganiPesan(ctx);
     const teks = ambilTeksReply(ctx);
     expect(teks).toContain('Maksimal 50 karakter');
     expect(teks).toContain('Gunakan: /menu');
+    expect(teks).toContain('Ketik /menu kopi');
     expect(menuService.cariKategori).not.toHaveBeenCalled();
   });
 
@@ -219,15 +233,73 @@ describe('/menu', function () {
     await perintahMenu.tanganiCallbackMenu(ctx, '0');
     expect(ambilTeksReply(ctx)).toContain('belum memiliki menu');
   });
+
+  it('tombol aksi menu menjawab callback lalu menampilkan stok, status, atau ringkasan', async function () {
+    menuService.ringkasanKetersediaan.mockResolvedValue({ total: 4, tersedia: 4, habis: 0 });
+
+    const ctxStok = buatCtxCallback({ data: 'menu:stok' });
+    await callback.tanganiCallback(ctxStok);
+    expect(ctxStok.answerCallbackQuery).toHaveBeenCalledWith({
+      text: 'Menampilkan ringkasan stok.',
+    });
+    const teksStok = ambilTeksReply(ctxStok);
+    expect(teksStok).toContain('📦 <b>Ringkasan stok menu</b>');
+    expect(teksStok).toContain('Semua menu tersedia.');
+
+    const ctxStatus = buatCtxCallback({ data: 'menu:status' });
+    await callback.tanganiCallback(ctxStatus);
+    expect(ctxStatus.answerCallbackQuery).toHaveBeenCalledWith({
+      text: 'Menampilkan status bot.',
+    });
+    expect(ambilTeksReply(ctxStatus)).toContain('📊 <b>Status Asisten Bura</b>');
+
+    const ctxKembali = buatCtxCallback({ data: 'menu:kembali' });
+    await callback.tanganiCallback(ctxKembali);
+    expect(ctxKembali.answerCallbackQuery).toHaveBeenCalledWith({
+      text: 'Kembali ke ringkasan menu.',
+    });
+    expect(ambilTeksReply(ctxKembali)).toContain('☕ <b>Menu Bura Bura Coffee</b>');
+    const parameter = ctxKembali.reply.mock.calls[0][0];
+    expect(parameter.reply_markup.inline_keyboard.at(-1)).toEqual([
+      { text: 'Stok', callback_data: 'menu:stok' },
+      { text: 'Status', callback_data: 'menu:status' },
+      { text: 'Kembali', callback_data: 'menu:kembali' },
+    ]);
+  });
+
+  it('callback menu dari bukan admin ditolak tanpa menampilkan data', async function () {
+    const ctx = buatCtxCallback({ chatId: 99999, fromId: 555, data: 'menu:kembali' });
+    await perintahMenu.tanganiCallbackMenu(ctx, 'kembali');
+    expect(ctx.answerCallbackQuery).toHaveBeenCalledWith({
+      text: 'Maaf, perintah ini khusus pengelola.',
+    });
+    expect(ctx.reply).not.toHaveBeenCalled();
+    expect(menuService.ringkasanKategori).not.toHaveBeenCalled();
+    expect(menuService.ringkasanKetersediaan).not.toHaveBeenCalled();
+  });
+
+  it('menerima /menu dengan sebutan bot sendiri dan mengabaikan sebutan bot lain', async function () {
+    const ctxSendiri = buatCtxPesan({ text: '/menu@bura_bot' });
+    ctxSendiri.me = { username: 'bura_bot' };
+    await umum.tanganiPesan(ctxSendiri);
+    expect(ctxSendiri.reply).toHaveBeenCalledTimes(1);
+    expect(ambilTeksReply(ctxSendiri)).toContain('☕ <b>Menu Bura Bura Coffee</b>');
+
+    const ctxLain = buatCtxPesan({ text: '/menu@bot_lain' });
+    ctxLain.me = { username: 'bura_bot' };
+    await umum.tanganiPesan(ctxLain);
+    expect(ctxLain.reply).not.toHaveBeenCalled();
+  });
 });
 
 describe('/harga', function () {
-  it('memberi pesan penggunaan saat argumen kosong', async function () {
+  it('memberi pesan penggunaan dan contoh saat argumen kosong', async function () {
     const ctx = buatCtxPesan({ text: '/harga   ' });
     await umum.tanganiPesan(ctx);
     const teks = ambilTeksReply(ctx);
     expect(teks).toContain('Argumen wajib diisi.');
     expect(teks).toContain('Gunakan: /harga &lt;nama menu&gt;');
+    expect(teks).toContain('Ketik /harga dirty latte');
     expect(menuService.cariNama).not.toHaveBeenCalled();
   });
 
@@ -342,6 +414,7 @@ describe('/cari', function () {
     const ctxKosong = buatCtxPesan({ text: '/cari' });
     await umum.tanganiPesan(ctxKosong);
     expect(ambilTeksReply(ctxKosong)).toContain('Gunakan: /cari &lt;kata kunci&gt;');
+    expect(ambilTeksReply(ctxKosong)).toContain('Ketik /cari latte');
 
     const ctxKosong2 = buatCtxPesan({ text: '/cari tidakada' });
     await umum.tanganiPesan(ctxKosong2);
@@ -524,6 +597,52 @@ describe('bacaJumlahOpsional', function () {
     expect(perintahMenu.bacaJumlahOpsional('16').ok).toBe(false);
     expect(perintahMenu.bacaJumlahOpsional('abc').ok).toBe(false);
     expect(perintahMenu.bacaJumlahOpsional('2.5').ok).toBe(false);
+  });
+});
+
+describe('cakupan seluruh perintah di panel bantuan', function () {
+  it('setiap nama di daftarPerintah memiliki handler dan tidak dianggap perintah tidak dikenal', async function () {
+    const permintaan = {
+      menu: '/menu',
+      kategori: '/kategori',
+      cari: '/cari matcha',
+      harga: '/harga matcha',
+      termurah: '/termurah',
+      termahal: '/termahal',
+      stok: '/stok',
+      habis: '/habis matcha',
+      ada: '/ada matcha',
+      status: '/status',
+      media: '/media',
+      id: '/id',
+      start: '/start',
+      help: '/help',
+    };
+    const daftarNama = Array.from(daftarPerintah.namaSemua);
+    expect(daftarNama.length).toBe(14);
+
+    for (const nama of daftarNama) {
+      const teks = permintaan[nama];
+      expect(teks).toBeTruthy();
+      const ctx = buatCtxPesan({ chatId: 12345, text: teks });
+      await umum.tanganiPesan(ctx);
+      expect(ctx.reply).toHaveBeenCalledTimes(1);
+      const balasan = ambilTeksReply(ctx);
+      expect(balasan).not.toContain('Perintah tidak dikenal');
+      expect(balasan.length).toBeGreaterThan(0);
+      expect(balasan).not.toContain(TOKEN_PALSU);
+    }
+  });
+
+  it('nama properti bawaan objek seperti /constructor dan /toString ditolak dengan arahan /help', async function () {
+    for (const teks of ['/constructor', '/toString', '/hasOwnProperty']) {
+      const ctx = buatCtxPesan({ chatId: 12345, text: teks });
+      await umum.tanganiPesan(ctx);
+      expect(ctx.reply).toHaveBeenCalledTimes(1);
+      const balasan = ambilTeksReply(ctx);
+      expect(balasan).toContain('Perintah tidak dikenal');
+      expect(balasan).toContain('/help');
+    }
   });
 });
 

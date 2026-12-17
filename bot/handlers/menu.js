@@ -4,9 +4,14 @@ const menuService = require('../../services/menuService');
 const { formatRentangHarga } = require('../../utils/formatter');
 const {
   escapeHtml,
+  formatJudul,
+  formatHarga,
+  formatBaris,
   labelStatus,
   potongTeksTampil,
 } = require('../../utils/telegramFormat');
+const keamanan = require('./keamanan');
+const perintahStatus = require('./status');
 const { balasPesan, bacaArgumenWajib, jawabCallback } = require('./bantuan');
 
 // Batas jumlah hasil pencarian yang ditampilkan
@@ -14,9 +19,16 @@ const MAKS_HASIL_CARI = 10;
 const MAKS_DAFTAR_HABIS = 30;
 const MAKS_MEDIA_TERBARU = 3;
 
-// Format harga satu menu dengan aman
+// Format harga satu menu dengan util bersama
 function teksHarga(menu) {
-  return formatRentangHarga(menu.harga, menu.hargaMaks);
+  return formatHarga(menu.harga, menu.hargaMaks);
+}
+
+// Mengambil Chat ID dari callback query untuk pemeriksaan admin
+function idChatCallback(ctx) {
+  const callback = ctx && ctx.callbackQuery;
+  const pesan = callback && callback.message;
+  return pesan && pesan.chat ? pesan.chat.id : undefined;
 }
 
 // Menyusun satu baris ringkas menu
@@ -26,6 +38,7 @@ function barisRingkas(menu, denganKategori) {
 }
 
 // Menyusun tombol inline kategori dengan callback_data berbasis indeks
+// ditambah baris tombol aksi Stok, Status, dan Kembali
 function tombolKategoriInline(daftar) {
   const barisTombol = [];
   let barisSekarang = [];
@@ -42,6 +55,11 @@ function tombolKategoriInline(daftar) {
   if (barisSekarang.length > 0) {
     barisTombol.push(barisSekarang);
   }
+  barisTombol.push([
+    { text: 'Stok', callback_data: 'menu:stok' },
+    { text: 'Status', callback_data: 'menu:status' },
+    { text: 'Kembali', callback_data: 'menu:kembali' },
+  ]);
   return { inline_keyboard: barisTombol };
 }
 
@@ -56,24 +74,25 @@ async function kirimRingkasanMenu(ctx) {
     return jumlah + (Number(item.jumlah) || 0);
   }, 0);
   const baris = [
-    '<b>Ringkasan Menu Bura Bura Coffee</b>',
-    `Total: ${total} menu dalam ${daftar.length} kategori`,
-    '',
+    formatJudul('☕', 'Menu Bura Bura Coffee'),
+    `${total} menu · ${daftar.length} kategori`,
   ];
-  daftar.forEach(function (item, indeks) {
+  daftar.forEach(function (item) {
     const adaHarga =
       item.hargaMin !== null &&
       item.hargaMin !== undefined &&
       item.hargaMaks !== null &&
       item.hargaMaks !== undefined;
     const keteranganHarga = adaHarga
-      ? ` (${escapeHtml(formatRentangHarga(item.hargaMin, item.hargaMaks))})`
-      : '';
+      ? escapeHtml(formatRentangHarga(item.hargaMin, item.hargaMaks))
+      : '-';
+    baris.push('');
     baris.push(
-      `${indeks + 1}. ${escapeHtml(item.kategori || '-')} - ${Number(item.jumlah) || 0} menu${keteranganHarga}`
+      `${formatJudul('☕', item.kategori || '-')} · ${Number(item.jumlah) || 0} menu`
     );
+    baris.push(keteranganHarga);
   });
-  baris.push('', 'Pilih kategori pada tombol di bawah ini:');
+  baris.push('', '<i>Ketuk kategori di bawah untuk melihat isinya.</i>');
   return balasPesan(ctx, baris.join('\n'), {
     reply_markup: tombolKategoriInline(daftar),
   });
@@ -88,7 +107,8 @@ async function kirimMenuKategori(ctx, argumenMentah) {
   const kata = await bacaArgumenWajib(
     ctx,
     argumenMentah,
-    'Gunakan: /menu &lt;kategori&gt;'
+    'Gunakan: /menu &lt;kategori&gt;',
+    '/menu kopi'
   );
   if (kata === null) {
     return;
@@ -100,7 +120,7 @@ async function kirimMenuKategori(ctx, argumenMentah) {
   }
 
   const baris = [
-    `<b>Menu kategori "${escapeHtml(kata)}"</b> (${hasil.length})`,
+    `${formatJudul('☕', `Menu kategori "${kata}"`)} · ${hasil.length} menu`,
     '',
   ];
   hasil.forEach(function (menu) {
@@ -114,15 +134,36 @@ async function tanganiMenu(ctx, argumenMentah) {
   return kirimMenuKategori(ctx, argumenMentah || '');
 }
 
-// Handler callback tombol kategori /menu
-async function tanganiCallbackMenu(ctx, indeksTeks) {
-  if (!/^\d+$/.test(String(indeksTeks || ''))) {
+// Handler callback tombol /menu: cek admin, jawab callback, lalu tampilkan isi
+async function tanganiCallbackMenu(ctx, dataMentah) {
+  // Setiap klik tombol wajib melewati pemeriksaan admin di sini
+  if (!keamanan.adalahAdmin(idChatCallback(ctx))) {
+    await jawabCallback(ctx, keamanan.PESAN_TOLAK_PERINTAH);
+    return;
+  }
+
+  const data = String(dataMentah === undefined || dataMentah === null ? '' : dataMentah).trim();
+
+  if (data === 'stok') {
+    await jawabCallback(ctx, 'Menampilkan ringkasan stok.');
+    return tanganiStok(ctx);
+  }
+  if (data === 'status') {
+    await jawabCallback(ctx, 'Menampilkan status bot.');
+    return perintahStatus.tanganiStatus(ctx);
+  }
+  if (data === 'kembali') {
+    await jawabCallback(ctx, 'Kembali ke ringkasan menu.');
+    return kirimRingkasanMenu(ctx);
+  }
+
+  if (!/^\d+$/.test(data)) {
     await jawabCallback(ctx, 'Kategori tidak tersedia.');
     return balasPesan(ctx, 'Kategori tidak tersedia. Silakan buka /menu lagi.');
   }
 
   const daftar = await menuService.ringkasanKategori();
-  const indeks = Number(indeksTeks);
+  const indeks = Number(data);
   if (!Array.isArray(daftar) || !daftar[indeks]) {
     await jawabCallback(ctx, 'Kategori tidak tersedia.');
     return balasPesan(ctx, 'Kategori tidak tersedia. Silakan buka /menu lagi.');
@@ -137,7 +178,7 @@ async function tanganiCallbackMenu(ctx, indeksTeks) {
   }
 
   const baris = [
-    `<b>Menu kategori ${escapeHtml(item.kategori)}</b> (${daftarMenu.length})`,
+    `${formatJudul('☕', `Menu kategori ${item.kategori}`)} · ${daftarMenu.length} menu`,
     '',
   ];
   daftarMenu.forEach(function (menu) {
@@ -151,7 +192,8 @@ async function tanganiHarga(ctx, argumenMentah) {
   const kata = await bacaArgumenWajib(
     ctx,
     argumenMentah,
-    'Gunakan: /harga &lt;nama menu&gt;'
+    'Gunakan: /harga &lt;nama menu&gt;',
+    '/harga dirty latte'
   );
   if (kata === null) {
     return;
@@ -165,18 +207,19 @@ async function tanganiHarga(ctx, argumenMentah) {
   if (hasil.length === 1) {
     const menu = hasil[0];
     const baris = [
-      `<b>${escapeHtml(menu.nama || '-')}</b>`,
-      `Kategori: ${escapeHtml(menu.kategori || '-')}`,
-      `Harga: ${escapeHtml(teksHarga(menu))}`,
-      `Status: ${labelStatus(menu.tersedia)}`,
-      `Deskripsi: ${escapeHtml(potongTeksTampil(menu.deskripsi, 300))}`,
+      formatJudul('☕', menu.nama || '-'),
+      '',
+      formatBaris('Kategori', menu.kategori || '-'),
+      formatBaris('Harga', teksHarga(menu)),
+      formatBaris('Status', labelStatus(menu.tersedia)),
+      formatBaris('Deskripsi', potongTeksTampil(menu.deskripsi, 300)),
     ];
     return balasPesan(ctx, baris.join('\n'));
   }
 
   if (hasil.length <= 5) {
     const baris = [
-      `<b>Ditemukan ${hasil.length} menu untuk "${escapeHtml(kata)}"</b>`,
+      formatJudul('☕', `Ditemukan ${hasil.length} menu untuk "${kata}"`),
       '',
     ];
     hasil.forEach(function (menu) {
@@ -197,7 +240,8 @@ async function tanganiCari(ctx, argumenMentah) {
   const kata = await bacaArgumenWajib(
     ctx,
     argumenMentah,
-    'Gunakan: /cari &lt;kata kunci&gt;'
+    'Gunakan: /cari &lt;kata kunci&gt;',
+    '/cari latte'
   );
   if (kata === null) {
     return;
@@ -210,7 +254,7 @@ async function tanganiCari(ctx, argumenMentah) {
 
   const tampil = hasil.slice(0, MAKS_HASIL_CARI);
   const baris = [
-    `<b>Hasil pencarian "${escapeHtml(kata)}"</b> (${hasil.length})`,
+    formatJudul('🔎', `Hasil pencarian "${kata}" · ${hasil.length} hasil`),
     '',
   ];
   tampil.forEach(function (menu, indeks) {
@@ -233,7 +277,7 @@ async function tanganiKategori(ctx) {
     return balasPesan(ctx, 'Belum ada kategori menu.');
   }
 
-  const baris = ['<b>Daftar kategori menu</b>', ''];
+  const baris = [formatJudul('📋', 'Daftar kategori menu'), ''];
   daftar.forEach(function (item) {
     baris.push(`- ${escapeHtml(item.kategori || '-')}: ${Number(item.jumlah) || 0} menu`);
   });
@@ -266,7 +310,7 @@ async function kirimDaftarHarga(ctx, argumenMentah, jenis) {
   if (!jumlah.ok) {
     return balasPesan(
       ctx,
-      `Jumlah harus bilangan bulat 1 sampai 15.\nGunakan: /${jenis} [jumlah]`
+      `Jumlah harus bilangan bulat 1 sampai 15.\nGunakan: /${jenis} [jumlah]\nKetik /${jenis} 5`
     );
   }
 
@@ -279,7 +323,7 @@ async function kirimDaftarHarga(ctx, argumenMentah, jenis) {
   }
 
   const judul = jenis === 'termurah' ? 'termurah' : 'termahal';
-  const baris = [`<b>${daftar.length} menu ${judul}</b>`, ''];
+  const baris = [formatJudul('📉', `${daftar.length} menu ${judul}`), ''];
   daftar.forEach(function (menu, indeks) {
     baris.push(
       `${indeks + 1}. <b>${escapeHtml(menu.nama || '-')}</b> - ` +
@@ -311,10 +355,11 @@ async function tanganiStok(ctx) {
   }
 
   const baris = [
-    '<b>Ringkasan stok menu</b>',
-    `Total: ${total}`,
-    `Tersedia: ${tersedia}`,
-    `Habis: ${habis}`,
+    formatJudul('📦', 'Ringkasan stok menu'),
+    '',
+    formatBaris('Total', total),
+    formatBaris('Tersedia', tersedia),
+    formatBaris('Habis', habis),
     '',
   ];
 
@@ -325,7 +370,7 @@ async function tanganiStok(ctx) {
 
   const daftarHabis = await menuService.daftarHabis(MAKS_DAFTAR_HABIS);
   const tampil = Array.isArray(daftarHabis) ? daftarHabis : [];
-  baris.push(`<b>Menu habis</b> (${habis}):`);
+  baris.push(`${formatJudul('📦', 'Menu habis')} (${habis}):`);
   tampil.forEach(function (menu, indeks) {
     baris.push(
       `${indeks + 1}. ${escapeHtml(menu.nama || '-')} (${escapeHtml(menu.kategori || '-')}) - ` +
@@ -361,10 +406,11 @@ async function tanganiMedia(ctx) {
   const video = Number(ringkasan && ringkasan.video) || 0;
 
   const baris = [
-    '<b>Ringkasan media</b>',
-    `Foto: ${foto}`,
-    `Video: ${video}`,
-    `Total: ${total}`,
+    formatJudul('🖼️', 'Ringkasan media'),
+    '',
+    formatBaris('Foto', foto),
+    formatBaris('Video', video),
+    formatBaris('Total', total),
     '',
   ];
 
@@ -373,7 +419,7 @@ async function tanganiMedia(ctx) {
   if (tampil.length === 0) {
     baris.push('Belum ada media.');
   } else {
-    baris.push(`<b>${MAKS_MEDIA_TERBARU} media terbaru</b>`);
+    baris.push(formatJudul('🖼️', `${MAKS_MEDIA_TERBARU} media terbaru`));
     tampil.forEach(function (item, indeks) {
       baris.push(
         `${indeks + 1}. [${escapeHtml(item.jenis || '-')}] ${escapeHtml(item.judul || '-')} - ` +

@@ -45,6 +45,17 @@ function ambilTeksReply(ctx) {
   }).join('\n');
 }
 
+const BARIS_MENU = '📋 <b>Menu</b>: /menu /kategori /cari /harga /termurah /termahal';
+const BARIS_STOK = '📦 <b>Stok</b>: /stok /habis /ada';
+const BARIS_SISTEM = '📊 <b>Sistem</b>: /status /media /id';
+const BARIS_INFO = 'ℹ️ <b>Info</b>: /start /help';
+
+function barisContoh(teks) {
+  return teks.split('\n').filter(function (baris) {
+    return baris.startsWith('Contoh:');
+  });
+}
+
 beforeEach(function () {
   keamanan.resetThrottle();
   aturEnv();
@@ -153,6 +164,60 @@ describe('/start, /id, /help', function () {
     expect(teks).toContain('/help');
     expect(teks).toContain('/menu');
     expect(teks).toContain('/stok');
+    expect(teks).not.toContain(TOKEN_PALSU);
+  });
+
+  it('/help admin menyusun panel kelompok dengan maksimal satu contoh per kelompok', async function () {
+    const ctx = buatCtxPesan({ chatId: 12345, text: '/help' });
+    await umum.tanganiPesan(ctx);
+    const teks = ambilTeksReply(ctx);
+
+    expect(teks.startsWith('🤖 <b>Panel Pengelola</b>')).toBe(true);
+    expect(teks).toContain(BARIS_MENU);
+    expect(teks).toContain(BARIS_STOK);
+    expect(teks).toContain(BARIS_SISTEM);
+    expect(teks).toContain(BARIS_INFO);
+    expect(barisContoh(teks)).toEqual([
+      'Contoh: /harga dirty latte',
+      'Contoh: /habis matcha',
+      'Contoh: /status',
+    ]);
+
+    const kelompok = teks.split('\n\n').filter(function (blok) {
+      return (
+        blok.startsWith('📋') ||
+        blok.startsWith('📦') ||
+        blok.startsWith('📊') ||
+        blok.startsWith('ℹ️')
+      );
+    });
+    expect(kelompok.length).toBe(4);
+    for (const blok of kelompok) {
+      expect(barisContoh(blok).length).toBeLessThanOrEqual(1);
+    }
+
+    expect(teks).toContain('📖 <b>Daftar perintah</b>');
+    expect(teks).toContain('/harga - Cari harga menu berdasarkan nama');
+    expect(teks).not.toContain(TOKEN_PALSU);
+  });
+
+  it('/start admin memakai panel kelompok yang sama dengan maksimal satu contoh', async function () {
+    const ctx = buatCtxPesan({ chatId: 12345, text: '/start' });
+    await umum.tanganiPesan(ctx);
+    const teks = ambilTeksReply(ctx);
+
+    expect(teks).toContain('Halo, pengelola Bura Bura Coffee.');
+    expect(teks).toContain('🤖 <b>Panel Pengelola</b>');
+    expect(teks).toContain(BARIS_MENU);
+    expect(teks).toContain(BARIS_STOK);
+    expect(teks).toContain(BARIS_SISTEM);
+    expect(teks).toContain(BARIS_INFO);
+    expect(barisContoh(teks)).toEqual([
+      'Contoh: /harga dirty latte',
+      'Contoh: /habis matcha',
+      'Contoh: /status',
+    ]);
+    expect(teks).not.toContain('📖 <b>Daftar perintah</b>');
     expect(teks).not.toContain(TOKEN_PALSU);
   });
 

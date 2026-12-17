@@ -250,6 +250,97 @@ describe('mode setup dan lengkap', function () {
   });
 });
 
+describe('pendaftaran daftar perintah bot', function () {
+  it('mode lengkap memanggil setMyCommands untuk chat admin tanpa menunggu polling', async function () {
+    vi.spyOn(console, 'log').mockImplementation(function () {});
+    const setMyCommands = vi.fn().mockReturnValue(new Promise(function () {}));
+    const bot = buatBotPalsu();
+    bot.api = { setMyCommands };
+
+    const hasil = await botTelegram.mulai({ izinkanSaatUji: true, buatBot: () => bot });
+
+    expect(hasil.mode).toBe('lengkap');
+    expect(hasil.berjalan).toBe(true);
+    expect(setMyCommands).toHaveBeenCalledTimes(1);
+    const parameter = setMyCommands.mock.calls[0][0];
+    expect(parameter.commands.length).toBe(14);
+    expect(parameter.commands.every((item) => !item.command.startsWith('/'))).toBe(true);
+    expect(parameter.commands[0].command).toBe('menu');
+    expect(parameter.scope).toEqual({ type: 'chat', chat_id: '12345' });
+    expect(bot.startCalls).toBe(1);
+    await botTelegram.hentikan();
+  });
+
+  it('mode setup tidak memanggil setMyCommands', async function () {
+    vi.spyOn(console, 'log').mockImplementation(function () {});
+    aturEnv({ chatId: '' });
+    const setMyCommands = vi.fn().mockResolvedValue(true);
+    const bot = buatBotPalsu();
+    bot.api = { setMyCommands };
+
+    const hasil = await botTelegram.mulai({ izinkanSaatUji: true, buatBot: () => bot });
+
+    expect(hasil.mode).toBe('setup');
+    expect(setMyCommands).not.toHaveBeenCalled();
+    await botTelegram.hentikan();
+  });
+
+  it('bot tiruan tanpa api tetap berjalan normal', async function () {
+    vi.spyOn(console, 'log').mockImplementation(function () {});
+    const bot = buatBotPalsu();
+    bot.api = undefined;
+
+    const hasil = await botTelegram.mulai({ izinkanSaatUji: true, buatBot: () => bot });
+
+    expect(hasil.aktif).toBe(true);
+    expect(bot.startCalls).toBe(1);
+    await botTelegram.hentikan();
+  });
+
+  it('penolakan setMyCommands hanya dicatat aman dan tidak menggagalkan polling', async function () {
+    vi.spyOn(console, 'log').mockImplementation(function () {});
+    const error = vi.spyOn(console, 'error').mockImplementation(function () {});
+    const setMyCommands = vi
+      .fn()
+      .mockRejectedValue(new Error(`gagal mendaftarkan ${TOKEN_PALSU}`));
+    const bot = buatBotPalsu();
+    bot.api = { setMyCommands };
+
+    const hasil = await botTelegram.mulai({ izinkanSaatUji: true, buatBot: () => bot });
+    await tungguSampai(() => error.mock.calls.length >= 1, 1000);
+
+    expect(hasil.aktif).toBe(true);
+    expect(hasil.berjalan).toBe(true);
+    expect(bot.startCalls).toBe(1);
+    const log = error.mock.calls.flat().join('\n');
+    expect(log).toContain('gagal mendaftarkan daftar perintah');
+    expect(log).toContain('[TOKEN]');
+    expect(log).not.toContain(TOKEN_PALSU);
+    await botTelegram.hentikan();
+  });
+
+  it('galat sinkron setMyCommands ditangkap tanpa menggagalkan mulai', async function () {
+    vi.spyOn(console, 'log').mockImplementation(function () {});
+    const error = vi.spyOn(console, 'error').mockImplementation(function () {});
+    const setMyCommands = vi.fn(function () {
+      throw new Error(`galat sinkron ${TOKEN_PALSU}`);
+    });
+    const bot = buatBotPalsu();
+    bot.api = { setMyCommands };
+
+    const hasil = await botTelegram.mulai({ izinkanSaatUji: true, buatBot: () => bot });
+
+    expect(hasil.aktif).toBe(true);
+    expect(hasil.berjalan).toBe(true);
+    expect(bot.startCalls).toBe(1);
+    const log = error.mock.calls.flat().join('\n');
+    expect(log).toContain('gagal mendaftarkan daftar perintah');
+    expect(log).toContain('[TOKEN]');
+    expect(log).not.toContain(TOKEN_PALSU);
+    await botTelegram.hentikan();
+  });
+});
+
 describe('penanganan galat polling', function () {
   it('409 menghentikan polling dan mencatat pesan sekali tanpa token', async function () {
     const error = vi.spyOn(console, 'error').mockImplementation(function () {});
@@ -339,6 +430,9 @@ describe('integrasi pustaka dengan fetch palsu', function () {
       if (metode === 'getMe') {
         return responsJson(infoBot());
       }
+      if (metode === 'setMyCommands') {
+        return responsJson({ ok: true, result: true });
+      }
       if (metode === 'getUpdates') {
         panggilanGetUpdates += 1;
         return responsJson({
@@ -371,6 +465,9 @@ describe('integrasi pustaka dengan fetch palsu', function () {
       if (metode === 'getMe') {
         return responsJson({ ok: false, error_code: 401, description: 'Unauthorized' }, 401);
       }
+      if (metode === 'setMyCommands') {
+        return responsJson({ ok: true, result: true });
+      }
       panggilanGetUpdates += 1;
       return responsJson({ ok: true, result: [] });
     };
@@ -394,6 +491,9 @@ describe('integrasi pustaka dengan fetch palsu', function () {
       const metode = namaMetode(url);
       if (metode === 'getMe') {
         return responsJson(infoBot());
+      }
+      if (metode === 'setMyCommands') {
+        return responsJson({ ok: true, result: true });
       }
       if (metode === 'getUpdates') {
         panggilanGetUpdates += 1;
@@ -422,10 +522,19 @@ describe('integrasi pustaka dengan fetch palsu', function () {
   it('pesan dan callback diproses lewat Bot asli dengan fetch palsu', async function () {
     vi.spyOn(console, 'log').mockImplementation(function () {});
     const permintaan = [];
+    const permintaanPerintah = [];
     const fetchPalsu = async function (url, init) {
       const metode = namaMetode(url);
       if (metode === 'getMe') {
         return responsJson(infoBot());
+      }
+      if (metode === 'setMyCommands') {
+        const body = new URLSearchParams(init.body.toString());
+        permintaanPerintah.push({
+          commands: JSON.parse(body.get('commands')),
+          scope: JSON.parse(body.get('scope')),
+        });
+        return responsJson({ ok: true, result: true });
       }
       if (metode === 'getUpdates') {
         return fetchGetUpdatesMenunggu(init);
@@ -468,6 +577,14 @@ describe('integrasi pustaka dengan fetch palsu', function () {
         text: '/start',
       },
     });
+
+    expect(permintaanPerintah.length).toBe(1);
+    expect(permintaanPerintah[0].commands.length).toBe(14);
+    expect(permintaanPerintah[0].commands[0].command).toBe('menu');
+    expect(permintaanPerintah[0].commands.every((item) => !item.command.startsWith('/'))).toBe(
+      true
+    );
+    expect(permintaanPerintah[0].scope).toEqual({ type: 'chat', chat_id: '12345' });
 
     expect(permintaan.length).toBe(1);
     expect(permintaan[0].metode).toBe('sendMessage');

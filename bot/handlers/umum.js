@@ -2,6 +2,7 @@
 // Semua balasan memakai parse mode HTML dan tanpa pratinjau tautan.
 const telegramConfig = require('../../config/telegram');
 const { escapeHtml, pecahPesan } = require('../../utils/telegramFormat');
+const daftarPerintah = require('../daftarPerintah');
 const keamanan = require('./keamanan');
 const bantuan = require('./bantuan');
 const perintahMenu = require('./menu');
@@ -16,48 +17,51 @@ const parsePerintah = bantuan.parsePerintah;
 const bersihkanArgumen = bantuan.bersihkanArgumen;
 const balasPesan = bantuan.balasPesan;
 
-// Teks sapaan untuk admin
+// Menyusun satu kelompok perintah panel: baris perintah dan maksimal satu contoh
+function barisKelompok(kelompok) {
+  const namaPerintah = kelompok.perintah
+    .map(function (item) {
+      return `/${item.nama}`;
+    })
+    .join(' ');
+  const baris = [`${kelompok.emoji} <b>${escapeHtml(kelompok.judul)}</b>: ${namaPerintah}`];
+  if (kelompok.contoh) {
+    baris.push(`Contoh: ${escapeHtml(kelompok.contoh)}`);
+  }
+  return baris.join('\n');
+}
+
+// Menyusun blok seluruh kelompok perintah untuk panel pengelola
+function blokKelompok() {
+  return daftarPerintah.kelompok.map(barisKelompok).join('\n\n');
+}
+
+// Teks sapaan singkat untuk admin
 function teksStartAdmin() {
   return [
     'Halo, pengelola Bura Bura Coffee.',
     '',
     'Bot siap membantu memantau menu dan notifikasi perubahan.',
     '',
-    'Perintah utama:',
-    '/help - daftar lengkap perintah',
-    '/menu - ringkasan kategori menu',
-    '/harga &lt;nama&gt; - cari harga menu',
-    '/stok - status ketersediaan menu',
-    '/status - status bot dan server',
+    '🤖 <b>Panel Pengelola</b>',
+    '',
+    blokKelompok(),
   ].join('\n');
 }
 
-// Teks bantuan lengkap untuk admin
+// Teks bantuan lengkap untuk admin: panel kelompok lalu daftar 14 perintah
 function teksBantuan() {
-  return [
-    'Daftar perintah pengelola Bura Bura Coffee:',
+  const baris = [
+    '🤖 <b>Panel Pengelola</b>',
     '',
-    '/start - sapaan dan ringkasan perintah',
-    '/help - daftar lengkap perintah dan contoh',
-    '/id - tampilkan Chat ID Anda',
-    '/menu - ringkasan kategori dan jumlah menu',
-    '/menu &lt;kategori&gt; - daftar menu pada kategori',
-    '/harga &lt;nama&gt; - cari harga menu berdasarkan nama',
-    '/cari &lt;kata&gt; - cari menu berdasarkan nama atau deskripsi',
-    '/kategori - daftar kategori dan jumlah menu',
-    '/termurah [n] - daftar n menu termurah (1-15, bawaan 5)',
-    '/termahal [n] - daftar n menu termahal (1-15, bawaan 5)',
-    '/stok - ringkasan ketersediaan menu',
-    '/media - ringkasan media dan tiga media terbaru',
-    '/status - status bot, database, dan server',
-    '/habis &lt;nama&gt; - tandai menu habis setelah konfirmasi',
-    '/ada &lt;nama&gt; - tandai menu tersedia setelah konfirmasi',
+    blokKelompok(),
     '',
-    'Contoh:',
-    '/harga dirty latte',
-    '/menu kopi',
-    '/habis matcha',
-  ].join('\n');
+    '📖 <b>Daftar perintah</b>',
+  ];
+  daftarPerintah.semua.forEach(function (item) {
+    baris.push(`/${item.nama} - ${escapeHtml(item.deskripsi)}`);
+  });
+  return baris.join('\n');
 }
 
 // Teks balasan /id; hanya menampilkan Chat ID
@@ -65,37 +69,67 @@ function teksId(chatId) {
   return `Chat ID Anda: <code>${escapeHtml(String(chatId))}</code>`;
 }
 
+// Peta handler eksplisit untuk seluruh perintah yang tampil di panel bantuan
+const PETA_HANDLER = {
+  start: function (ctx) {
+    return balasPesan(ctx, teksStartAdmin());
+  },
+  help: function (ctx) {
+    return balasPesan(ctx, teksBantuan());
+  },
+  id: function (ctx) {
+    const pesan = ctx.message;
+    const chatId = pesan && pesan.chat ? pesan.chat.id : undefined;
+    // Chat tanpa ID tidak dapat dibalas
+    if (chatId === undefined || chatId === null) {
+      return undefined;
+    }
+    return balasPesan(ctx, teksId(chatId));
+  },
+  menu: function (ctx, argumen) {
+    return perintahMenu.tanganiMenu(ctx, argumen);
+  },
+  kategori: function (ctx) {
+    return perintahMenu.tanganiKategori(ctx);
+  },
+  cari: function (ctx, argumen) {
+    return perintahMenu.tanganiCari(ctx, argumen);
+  },
+  harga: function (ctx, argumen) {
+    return perintahMenu.tanganiHarga(ctx, argumen);
+  },
+  termurah: function (ctx, argumen) {
+    return perintahMenu.tanganiTermurah(ctx, argumen);
+  },
+  termahal: function (ctx, argumen) {
+    return perintahMenu.tanganiTermahal(ctx, argumen);
+  },
+  stok: function (ctx) {
+    return perintahMenu.tanganiStok(ctx);
+  },
+  habis: function (ctx, argumen) {
+    return perintahKetersediaan.tanganiHabis(ctx, argumen);
+  },
+  ada: function (ctx, argumen) {
+    return perintahKetersediaan.tanganiAda(ctx, argumen);
+  },
+  status: function (ctx) {
+    return perintahStatus.tanganiStatus(ctx);
+  },
+  media: function (ctx) {
+    return perintahMenu.tanganiMedia(ctx);
+  },
+};
+
 // Mengarahkan perintah admin yang dikenali ke handler masing-masing
 function jalankanPerintahAdmin(ctx, perintah) {
-  const argumen = perintah.argumenMentah;
-  switch (perintah.nama) {
-    case 'help':
-      return balasPesan(ctx, teksBantuan());
-    case 'menu':
-      return perintahMenu.tanganiMenu(ctx, argumen);
-    case 'harga':
-      return perintahMenu.tanganiHarga(ctx, argumen);
-    case 'cari':
-      return perintahMenu.tanganiCari(ctx, argumen);
-    case 'kategori':
-      return perintahMenu.tanganiKategori(ctx);
-    case 'termurah':
-      return perintahMenu.tanganiTermurah(ctx, argumen);
-    case 'termahal':
-      return perintahMenu.tanganiTermahal(ctx, argumen);
-    case 'stok':
-      return perintahMenu.tanganiStok(ctx);
-    case 'media':
-      return perintahMenu.tanganiMedia(ctx);
-    case 'status':
-      return perintahStatus.tanganiStatus(ctx);
-    case 'habis':
-      return perintahKetersediaan.tanganiHabis(ctx, argumen);
-    case 'ada':
-      return perintahKetersediaan.tanganiAda(ctx, argumen);
-    default:
-      return balasPesan(ctx, PESAN_TIDAK_DIKENAL);
+  const nama = perintah && typeof perintah.nama === 'string' ? perintah.nama : '';
+  // Lookup aman agar nama seperti constructor atau toString tidak pernah dianggap handler
+  if (!Object.prototype.hasOwnProperty.call(PETA_HANDLER, nama)) {
+    return balasPesan(ctx, PESAN_TIDAK_DIKENAL);
   }
+  const argumen = perintah.argumenMentah;
+  return PETA_HANDLER[nama](ctx, argumen);
 }
 
 // Handler seluruh pesan teks masuk; pesan non-perintah diabaikan
@@ -189,6 +223,7 @@ module.exports = {
   teksStartAdmin,
   teksBantuan,
   teksId,
+  jalankanPerintahAdmin,
   tanganiPesan,
   pecahPesan,
 };

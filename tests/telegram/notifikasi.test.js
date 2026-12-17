@@ -40,7 +40,7 @@ describe('labelStatus dan potongTeksTampil', function () {
 });
 
 describe('formatMenuBaru', function () {
-  it('menyusun pesan menu baru lengkap dengan rentang harga dan sumber bawaan', function () {
+  it('menyusun pesan menu baru lengkap dengan judul, nama tebal, dan sumber italic', function () {
     const teks = format.formatMenuBaru(
       {
         nama: 'Kopi <Baru> & Manis',
@@ -51,37 +51,42 @@ describe('formatMenuBaru', function () {
       },
       { waktu: WAKTU }
     );
-    expect(teks).toContain('<b>MENU BARU DITAMBAHKAN</b>');
-    expect(teks).toContain('Nama: Kopi &lt;Baru&gt; &amp; Manis');
+    expect(teks).toContain('✅ <b>Menu Baru</b>');
+    expect(teks).toContain('<b>Kopi &lt;Baru&gt; &amp; Manis</b>');
     expect(teks).toContain('Kategori: Teh &amp; Kopi');
     expect(teks).toContain('Harga: Rp 27.000 – Rp 30.000');
     expect(teks).toContain('Status: Habis');
-    expect(teks).toContain('Sumber: Halaman admin');
-    expect(teks).toContain(`Waktu: ${WAKTU_TEKS}`);
+    expect(teks).toContain('<i>Sumber: Halaman admin</i>');
+    expect(teks).toContain(`<i>Waktu: ${WAKTU_TEKS}</i>`);
   });
 
   it('menerima sumber Telegram dan nilai kosong tanpa melempar', function () {
     const teks = format.formatMenuBaru(null, { sumber: 'Telegram', waktu: 'tidak-valid' });
-    expect(teks).toContain('Nama: -');
+    expect(teks).toContain('<b>-</b>');
     expect(teks).toContain('Kategori: -');
+    expect(teks).toContain('Harga: -');
     expect(teks).toContain('Status: Habis');
-    expect(teks).toContain('Sumber: Telegram');
-    expect(teks).toContain('Waktu: ');
+    expect(teks).toContain('<i>Sumber: Telegram</i>');
+    expect(teks).toContain('<i>Waktu: ');
   });
 });
 
 describe('formatMenuDiubah', function () {
-  it('hanya menampilkan field yang benar-benar berubah', function () {
+  it('hanya menampilkan field yang benar-benar berubah dengan format coret dan tebal', function () {
     const teks = format.formatMenuDiubah(
       LAMA,
       { ...LAMA, hargaMaks: 30000, tersedia: false },
       { waktu: WAKTU }
     );
-    expect(teks).toContain('<b>MENU DIUBAH</b>');
-    expect(teks).toContain('Nama: Kopi Lama');
-    expect(teks).toContain('Harga: Rp 25.000 -> Rp 25.000 – Rp 30.000');
-    expect(teks).toContain('Status: Tersedia -> Habis');
-    expect(teks).toContain('Sumber: Halaman admin');
+    expect(teks).toContain('✏️ <b>Menu Diubah</b>');
+    expect(teks).toContain('<b>Kopi Lama</b>');
+    expect(teks).toContain(
+      'Harga: <s>Rp 25.000</s> → <b>Rp 25.000 – Rp 30.000</b>'
+    );
+    expect(teks).toContain('Status: <s>Tersedia</s> → <b>Habis</b>');
+    expect(teks).toContain('<i>Sumber: Halaman admin</i>');
+    expect(teks).toContain(`<i>Waktu: ${WAKTU_TEKS}</i>`);
+    expect(teks).not.toContain('Nama:');
     expect(teks).not.toContain('Kategori:');
     expect(teks).not.toContain('Deskripsi:');
     expect(teks).not.toContain('Foto:');
@@ -96,11 +101,17 @@ describe('formatMenuDiubah', function () {
       foto: '/media/menu/foto.png',
     };
     const teks = format.formatMenuDiubah(LAMA, baru, { sumber: 'Telegram', waktu: WAKTU });
-    expect(teks).toContain('Nama: Kopi Lama -> Kopi &lt;Baru&gt;');
-    expect(teks).toContain('Kategori: Kopi -> Teh &amp; Kopi');
-    expect(teks).toContain('Deskripsi: Deskripsi lama -> Deskripsi &lt;baru&gt; &amp; enak');
-    expect(teks).toContain('Foto: - -> /media/menu/foto.png');
-    expect(teks).toContain('Sumber: Telegram');
+    expect(teks).toContain(
+      'Nama: <s>Kopi Lama</s> → <b>Kopi &lt;Baru&gt;</b>'
+    );
+    expect(teks).toContain(
+      'Kategori: <s>Kopi</s> → <b>Teh &amp; Kopi</b>'
+    );
+    expect(teks).toContain(
+      'Deskripsi: <s>Deskripsi lama</s> → <b>Deskripsi &lt;baru&gt; &amp; enak</b>'
+    );
+    expect(teks).toContain('Foto: <s>-</s> → <b>/media/menu/foto.png</b>');
+    expect(teks).toContain('<i>Sumber: Telegram</i>');
   });
 
   it('memotong deskripsi menjadi 100 karakter total termasuk elipsis', function () {
@@ -112,19 +123,31 @@ describe('formatMenuDiubah', function () {
     );
     const potongLama = 'L'.repeat(97) + '...';
     const potongBaru = 'B'.repeat(97) + '...';
-    expect(teks).toContain('Deskripsi: ' + potongLama + ' -> ' + potongBaru);
+    expect(teks).toContain(
+      `Deskripsi: <s>${potongLama}</s> → <b>${potongBaru}</b>`
+    );
     expect(teks).not.toContain('L'.repeat(101));
     expect(teks).not.toContain('B'.repeat(101));
   });
 
-  it('tanpa perubahan hanya memuat nama, sumber, dan waktu', function () {
+  it('tanpa perubahan hanya memuat nama tebal, sumber, dan waktu', function () {
     const teks = format.formatMenuDiubah(LAMA, { ...LAMA }, { waktu: WAKTU });
-    expect(teks).toContain('Nama: Kopi Lama');
-    expect(teks).toContain('Sumber: Halaman admin');
-    expect(teks).toContain(`Waktu: ${WAKTU_TEKS}`);
+    expect(teks).toContain('<b>Kopi Lama</b>');
+    expect(teks).toContain('<i>Sumber: Halaman admin</i>');
+    expect(teks).toContain(`<i>Waktu: ${WAKTU_TEKS}</i>`);
+    expect(teks).not.toContain('Nama:');
     for (const label of ['Kategori:', 'Harga:', 'Deskripsi:', 'Foto:', 'Status:']) {
       expect(teks).not.toContain(label);
     }
+  });
+
+  it('menganggap harga null dan undefined sama sehingga tidak dilaporkan berubah', function () {
+    const teks = format.formatMenuDiubah(
+      { ...LAMA, harga: null, hargaMaks: null },
+      { ...LAMA, harga: null, hargaMaks: undefined },
+      { waktu: WAKTU }
+    );
+    expect(teks).not.toContain('Harga:');
   });
 
   it('meng-escape sumber dan menangani objek kosong', function () {
@@ -132,8 +155,8 @@ describe('formatMenuDiubah', function () {
       sumber: '<admin> & co',
       waktu: WAKTU,
     });
-    expect(teks).toContain('Nama: -');
-    expect(teks).toContain('Sumber: &lt;admin&gt; &amp; co');
+    expect(teks).toContain('<b>-</b>');
+    expect(teks).toContain('<i>Sumber: &lt;admin&gt; &amp; co</i>');
   });
 });
 
@@ -148,19 +171,62 @@ describe('formatMenuDihapus', function () {
       },
       { sumber: 'Halaman admin', waktu: WAKTU }
     );
-    expect(teks).toContain('<b>MENU DIHAPUS</b>');
-    expect(teks).toContain('Nama: Matcha &lt;Spesial&gt;');
+    expect(teks).toContain('🗑️ <b>Menu Dihapus</b>');
+    expect(teks).toContain('<b>Matcha &lt;Spesial&gt;</b>');
     expect(teks).toContain('Kategori: Non &amp; Coffee');
     expect(teks).toContain('Harga terakhir: Rp 28.000 – Rp 32.000');
-    expect(teks).toContain('Sumber: Halaman admin');
-    expect(teks).toContain(`Waktu: ${WAKTU_TEKS}`);
+    expect(teks).toContain('<i>Sumber: Halaman admin</i>');
+    expect(teks).toContain(`<i>Waktu: ${WAKTU_TEKS}</i>`);
   });
 
   it('menerima sumber Telegram dan data kosong', function () {
     const teks = format.formatMenuDihapus(null, { sumber: 'Telegram' });
-    expect(teks).toContain('Nama: -');
+    expect(teks).toContain('<b>-</b>');
     expect(teks).toContain('Kategori: -');
-    expect(teks).toContain('Harga terakhir: Rp');
-    expect(teks).toContain('Sumber: Telegram');
+    expect(teks).toContain('Harga terakhir: -');
+    expect(teks).toContain('<i>Sumber: Telegram</i>');
+  });
+});
+
+describe('formatPertanyaanBelumTerjawab', function () {
+  it('menyusun notifikasi dengan pertanyaan maksimal 300 karakter dan waktu', function () {
+    const teks = format.formatPertanyaanBelumTerjawab('Kopi <rahasia> & enak?', {
+      waktu: WAKTU,
+    });
+    expect(teks).toContain('❓ <b>Pertanyaan Belum Terjawab</b>');
+    expect(teks.toLowerCase()).toContain('belum terjawab');
+    expect(teks).toContain('Pertanyaan: Kopi &lt;rahasia&gt; &amp; enak?');
+    expect(teks).toContain(`<i>Waktu: ${WAKTU_TEKS}</i>`);
+    expect(teks).not.toContain('Catatan:');
+
+    const panjang = 'x'.repeat(400);
+    const teksPanjang = format.formatPertanyaanBelumTerjawab(panjang, { waktu: WAKTU });
+    expect(teksPanjang).toContain('x'.repeat(297) + '...');
+    expect(teksPanjang).not.toContain('x'.repeat(301));
+  });
+
+  it('menyebut jumlah pertanyaan yang terlewat pada notifikasi berikutnya', function () {
+    const teks = format.formatPertanyaanBelumTerjawab('Ada wifi?', {
+      waktu: WAKTU,
+      kelebihan: 3,
+    });
+    expect(teks).toContain(
+      '3 pertanyaan belum terjawab sebelumnya tidak dikirim karena batas 5 per jam.'
+    );
+  });
+});
+
+describe('formatLoginGagalBerulang', function () {
+  it('menyusun peringatan login gagal berulang tanpa data sensitif', function () {
+    const teks = format.formatLoginGagalBerulang({ jumlah: 5, waktu: WAKTU });
+    expect(teks).toContain('🚨 <b>Login Admin Gagal Berulang</b>');
+    expect(teks).toContain('Terdeteksi <b>5</b> percobaan login gagal dalam 10 menit.');
+    expect(teks).toContain(`<i>Waktu: ${WAKTU_TEKS}</i>`);
+  });
+
+  it('memakai jumlah bawaan 5 untuk input kosong', function () {
+    const teks = format.formatLoginGagalBerulang(null);
+    expect(teks).toContain('🚨 <b>Login Admin Gagal Berulang</b>');
+    expect(teks).toContain('<b>5</b> percobaan login gagal');
   });
 });

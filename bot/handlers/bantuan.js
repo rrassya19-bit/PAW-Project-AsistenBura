@@ -1,6 +1,6 @@
 // Pembantu bersama handler bot: parsing perintah, pembersihan argumen, dan
 // pengiriman balasan HTML tanpa pratinjau tautan.
-const { pecahPesan } = require('../../utils/telegramFormat');
+const { escapeHtml, pecahPesan } = require('../../utils/telegramFormat');
 
 // Mengurai teks pesan menjadi nama perintah dan argumen mentah
 function parsePerintah(teks) {
@@ -73,16 +73,25 @@ async function jawabCallback(ctx, teks) {
 }
 
 // Meminta argumen wajib; mengembalikan null bila tidak valid setelah membalas
-async function bacaArgumenWajib(ctx, argumenMentah, penggunaan) {
+async function bacaArgumenWajib(ctx, argumenMentah, penggunaan, contoh) {
   const bersih = bersihkanArgumen(argumenMentah);
   if (bersih.ok) {
     return bersih.nilai;
   }
+  // Baris penggunaan lama dipertahankan; contoh konkret ditambahkan bila tersedia
+  const baris = [];
   if (bersih.alasan === 'terlalu_panjang') {
-    await balasPesan(ctx, `Argumen terlalu panjang. Maksimal 50 karakter.\n${penggunaan}`);
+    baris.push('Argumen terlalu panjang. Maksimal 50 karakter.');
   } else {
-    await balasPesan(ctx, `Argumen wajib diisi.\n${penggunaan}`);
+    baris.push('Argumen wajib diisi.');
   }
+  if (penggunaan) {
+    baris.push(String(penggunaan));
+  }
+  if (typeof contoh === 'string' && contoh.trim()) {
+    baris.push(`Ketik ${escapeHtml(contoh.trim())}`);
+  }
+  await balasPesan(ctx, baris.join('\n'));
   return null;
 }
 

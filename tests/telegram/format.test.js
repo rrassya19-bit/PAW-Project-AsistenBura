@@ -130,3 +130,118 @@ describe('pecahPesan', function () {
     expect(format.pecahPesan('pendek', 5)).toEqual(['pendek']);
   });
 });
+
+describe('formatJudul, formatHarga, formatBaris, dan formatPerubahan', function () {
+  it('formatJudul menambahkan emoji dan menebalkan teks yang di-escape', function () {
+    expect(format.formatJudul('☕', 'Menu <Kopi> & Teh')).toBe(
+      '☕ <b>Menu &lt;Kopi&gt; &amp; Teh</b>'
+    );
+    expect(format.formatJudul('', 'Polos')).toBe('<b>Polos</b>');
+    expect(format.formatJudul(null, 'Tanpa Emoji')).toBe('<b>Tanpa Emoji</b>');
+  });
+
+  it('formatHarga memakai format rupiah dan rentang untuk nilai valid', function () {
+    expect(format.formatHarga(25000)).toBe('Rp 25.000');
+    expect(format.formatHarga(25000, 30000)).toBe('Rp 25.000 – Rp 30.000');
+    expect(format.formatHarga('25000', '30000')).toBe('Rp 25.000 – Rp 30.000');
+    expect(format.formatHarga(0)).toBe('Rp 0');
+  });
+
+  it('formatHarga menampilkan strip untuk nilai kosong atau bukan angka', function () {
+    for (const nilai of [null, undefined, '', 'abc', NaN]) {
+      expect(format.formatHarga(nilai)).toBe('-');
+    }
+    expect(format.formatHarga(null, 30000)).toBe('-');
+    expect(format.formatHarga(undefined, 30000)).toBe('-');
+  });
+
+  it('formatBaris meng-escape label dan nilai serta menerima nilai kosong', function () {
+    expect(format.formatBaris('Nama', 'Kopi <Panas> & Manis')).toBe(
+      'Nama: Kopi &lt;Panas&gt; &amp; Manis'
+    );
+    expect(format.formatBaris('Catatan', null)).toBe('Catatan: ');
+    expect(format.formatBaris('<Label>', 'Isi')).toBe('&lt;Label&gt;: Isi');
+  });
+
+  it('formatPerubahan mencoret nilai lama dan menebalkan nilai baru yang aman', function () {
+    expect(format.formatPerubahan('Lama & <x>', 'Baru > y')).toBe(
+      '<s>Lama &amp; &lt;x&gt;</s> → <b>Baru &gt; y</b>'
+    );
+    expect(format.formatPerubahan(null, undefined)).toBe('<s></s> → <b></b>');
+  });
+});
+
+describe('pecahPesan untuk teks HTML', function () {
+  function bersihkanTag(teks) {
+    return teks.replace(/<\/?[a-zA-Z][^>]*>/g, '');
+  }
+
+  it('membungkus ulang tag tebal pada setiap bagian dan menjaga batas', function () {
+    const isi = 'a'.repeat(90);
+    const bagian = format.pecahPesan(`<b>${isi}</b>`, 50);
+    expect(bagian.length).toBeGreaterThan(1);
+    for (const potongan of bagian) {
+      expect(potongan.length).toBeLessThanOrEqual(50);
+      expect(potongan.startsWith('<b>')).toBe(true);
+      expect(potongan.endsWith('</b>')).toBe(true);
+    }
+    expect(bagian.map(bersihkanTag).join('')).toBe(isi);
+  });
+
+  it('menutup dan membuka ulang tag bertingkat secara berurutan', function () {
+    const isi = 'b'.repeat(80);
+    const bagian = format.pecahPesan(`<b><i>${isi}</i></b>`, 40);
+    expect(bagian.length).toBeGreaterThan(1);
+    for (const potongan of bagian) {
+      expect(potongan.length).toBeLessThanOrEqual(40);
+      expect(potongan.startsWith('<b><i>')).toBe(true);
+      expect(potongan.endsWith('</i></b>')).toBe(true);
+      expect(potongan.indexOf('</i>')).toBeLessThan(potongan.indexOf('</b>'));
+    }
+    expect(bagian.map(bersihkanTag).join('')).toBe(isi);
+  });
+
+  it('tidak memotong entitas HTML di tengah', function () {
+    const isi = 'Kopi &amp; Teh &lt;Panas&gt; ';
+    const panjang = isi.repeat(8);
+    const bagian = format.pecahPesan(panjang, 40);
+    expect(bagian.length).toBeGreaterThan(1);
+    for (const potongan of bagian) {
+      expect(potongan.length).toBeLessThanOrEqual(40);
+      expect(potongan.replace(/&(?:amp|lt|gt);/g, '')).not.toContain('&');
+    }
+    expect(bagian.join('')).toBe(panjang);
+  });
+
+  it('memecah pada batas baris tanpa memotong tag dan tetap seimbang', function () {
+    const baris = [];
+    for (let i = 0; i < 8; i += 1) {
+      baris.push(`<b>Baris ${i}</b> ${'x'.repeat(12)}`);
+    }
+    const sumber = baris.join('\n');
+    const bagian = format.pecahPesan(sumber, 50);
+    expect(bagian.length).toBeGreaterThan(1);
+    for (const potongan of bagian) {
+      expect(potongan.length).toBeLessThanOrEqual(50);
+      expect((potongan.match(/<b>/g) || []).length).toBe(
+        (potongan.match(/<\/b>/g) || []).length
+      );
+    }
+    expect(bagian.join('')).toBe(sumber);
+  });
+
+  it('tidak mengubah teks HTML yang muat dalam satu bagian', function () {
+    const pendek = '<b>Halo &amp; selamat datang</b>';
+    expect(format.pecahPesan(pendek, 100)).toEqual([pendek]);
+  });
+
+  it('perilaku teks polos tanpa HTML tetap seperti sebelumnya', function () {
+    const bagian = format.pecahPesan('a'.repeat(120), 50);
+    expect(bagian.length).toBe(3);
+    for (const potongan of bagian) {
+      expect(potongan.length).toBeLessThanOrEqual(50);
+    }
+    expect(bagian[0].endsWith('...')).toBe(true);
+    expect(bagian[2].endsWith('...')).toBe(false);
+  });
+});

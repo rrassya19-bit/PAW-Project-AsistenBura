@@ -35,6 +35,7 @@ beforeEach(function () {
 
 afterEach(function () {
   telegramService.setelUlang();
+  vi.useRealTimers();
 });
 
 afterAll(function () {
@@ -238,5 +239,107 @@ describe('pengiriman pesan', function () {
     for (const panggilan of api.sendMessage.mock.calls) {
       expect(panggilan[0].text.length).toBeLessThanOrEqual(4096);
     }
+  });
+});
+
+describe('notifikasi pertanyaan chatbot belum terjawab', function () {
+  it('mengirim maksimal 5 per jam dan menyebut kelebihan pada notifikasi berikutnya', async function () {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-02-03T04:05:06Z'));
+    const api = buatApiPalsu();
+    telegramService.aturApiTiruan(api);
+
+    const janji = [];
+    for (let i = 1; i <= 5; i += 1) {
+      janji.push(telegramService.kirimPertanyaanBelumTerjawab(`Pertanyaan ke-${i}?`));
+    }
+    await vi.advanceTimersByTimeAsync(350 * 5 + 100);
+    expect(await Promise.all(janji)).toEqual([true, true, true, true, true]);
+    expect(api.sendMessage).toHaveBeenCalledTimes(5);
+
+    const panggilan = api.sendMessage.mock.calls[0][0];
+    expect(panggilan.chat_id).toBe('123456789');
+    expect(panggilan.parse_mode).toBe('HTML');
+    expect(panggilan.disable_web_page_preview).toBe(true);
+    expect(panggilan.link_preview_options).toEqual({ is_disabled: true });
+    expect(panggilan.text).toContain('❓ <b>Pertanyaan Belum Terjawab</b>');
+    expect(panggilan.text).toContain('Pertanyaan: Pertanyaan ke-1?');
+    expect(panggilan.text).toContain('<i>Waktu: ');
+    expect(panggilan.text).not.toContain(TOKEN_PALSU);
+
+    const lewat = await Promise.all([
+      telegramService.kirimPertanyaanBelumTerjawab('Pertanyaan ke-6?'),
+      telegramService.kirimPertanyaanBelumTerjawab('Pertanyaan ke-7?'),
+    ]);
+    expect(lewat).toEqual([false, false]);
+    expect(api.sendMessage).toHaveBeenCalledTimes(5);
+
+    await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+    const janjiBaru = telegramService.kirimPertanyaanBelumTerjawab('Pertanyaan ke-8?');
+    await vi.advanceTimersByTimeAsync(10);
+    expect(await janjiBaru).toBe(true);
+    expect(api.sendMessage).toHaveBeenCalledTimes(6);
+    const teksBaru = api.sendMessage.mock.calls[5][0].text;
+    expect(teksBaru).toContain('Pertanyaan ke-8?');
+    expect(teksBaru).toContain(
+      '2 pertanyaan belum terjawab sebelumnya tidak dikirim karena batas 5 per jam.'
+    );
+  });
+
+  it('tidak mengirim atau menghitung saat mode bukan lengkap atau teks kosong', async function () {
+    const api = buatApiPalsu();
+    telegramService.aturApiTiruan(api);
+
+    expect(await telegramService.kirimPertanyaanBelumTerjawab('   ')).toBe(false);
+    expect(await telegramService.kirimPertanyaanBelumTerjawab(null)).toBe(false);
+
+    aturEnv({ chatId: '' });
+    expect(await telegramService.kirimPertanyaanBelumTerjawab('Ada wifi?')).toBe(false);
+
+    aturEnv({ enabled: 'false' });
+    expect(await telegramService.kirimPertanyaanBelumTerjawab('Ada wifi?')).toBe(false);
+    expect(api.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('kegagalan Telegram tidak melempar dan token tetap disamarkan', async function () {
+    vi.useFakeTimers();
+    const peringatan = vi.spyOn(console, 'warn').mockImplementation(function () {});
+    const api = buatApiPalsu(function () {
+      return Promise.reject(new Error(`gagal bot${TOKEN_PALSU}`));
+    });
+    telegramService.aturApiTiruan(api);
+
+    const janji = telegramService.kirimPertanyaanBelumTerjawab('Ada wifi?');
+    await vi.advanceTimersByTimeAsync(0);
+    await expect(janji).resolves.toBe(false);
+
+    const teksLog = peringatan.mock.calls.flat().join(' ');
+    expect(teksLog).toContain('gagal mengirim notifikasi');
+    expect(teksLog).toContain('[TOKEN]');
+    expect(teksLog).not.toContain(TOKEN_PALSU);
+  });
+
+  it('setelUlang membersihkan kuota dan hitungan kelebihan', async function () {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-02-03T04:05:06Z'));
+    const api = buatApiPalsu();
+    telegramService.aturApiTiruan(api);
+
+    const janji = [];
+    for (let i = 1; i <= 5; i += 1) {
+      janji.push(telegramService.kirimPertanyaanBelumTerjawab(`Pertanyaan ${i}?`));
+    }
+    await vi.advanceTimersByTimeAsync(350 * 5 + 100);
+    await Promise.all(janji);
+    await telegramService.kirimPertanyaanBelumTerjawab('Kelebihan?');
+
+    telegramService.setelUlang();
+    const apiBaru = buatApiPalsu();
+    telegramService.aturApiTiruan(apiBaru);
+    const janjiBaru = telegramService.kirimPertanyaanBelumTerjawab('Pertanyaan baru?');
+    await vi.advanceTimersByTimeAsync(10);
+    expect(await janjiBaru).toBe(true);
+    expect(apiBaru.sendMessage).toHaveBeenCalledTimes(1);
+    expect(apiBaru.sendMessage.mock.calls[0][0].text).not.toContain('tidak dikirim karena batas');
   });
 });

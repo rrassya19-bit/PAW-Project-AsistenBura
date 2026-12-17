@@ -2,8 +2,13 @@
 // Konfirmasi berlaku 2 menit; token yang tidak dikenal (misalnya setelah
 // server dimulai ulang) dianggap kedaluwarsa.
 const menuService = require('../../services/menuService');
-const { formatRentangHarga } = require('../../utils/formatter');
-const { escapeHtml, labelStatus } = require('../../utils/telegramFormat');
+const {
+  escapeHtml,
+  formatJudul,
+  formatHarga,
+  formatBaris,
+  labelStatus,
+} = require('../../utils/telegramFormat');
 const { balasPesan, bacaArgumenWajib, jawabCallback } = require('./bantuan');
 
 // Lama berlaku konfirmasi dalam memori
@@ -93,12 +98,13 @@ async function tawarkanKonfirmasi(ctx, menu, nilai) {
 
   const token = simpanKonfirmasi(menu, nilai);
   const baris = [
-    'Konfirmasi perubahan status menu:',
-    `Nama: ${escapeHtml(menu.nama || '-')}`,
-    `Kategori: ${escapeHtml(menu.kategori || '-')}`,
-    `Harga: ${escapeHtml(formatRentangHarga(menu.harga, menu.hargaMaks))}`,
-    `Status sekarang: ${labelStatus(menu.tersedia)}`,
-    `Status baru: ${labelStatus(nilai)}`,
+    formatJudul('📝', 'Konfirmasi perubahan status menu:'),
+    '',
+    formatBaris('Nama', menu.nama || '-'),
+    formatBaris('Kategori', menu.kategori || '-'),
+    formatBaris('Harga', formatHarga(menu.harga, menu.hargaMaks)),
+    formatBaris('Status sekarang', labelStatus(menu.tersedia)),
+    formatBaris('Status baru', labelStatus(nilai)),
     '',
     'Pilih Ya untuk melanjutkan atau Batal.',
   ];
@@ -112,7 +118,7 @@ async function tawarkanPilihan(ctx, hasil, nilai, kata) {
   const pilihan = hasil.slice(0, MAKS_PILIHAN);
   const aksi = nilai ? 'ada' : 'habis';
   const baris = [
-    `Ditemukan ${hasil.length} menu untuk "${escapeHtml(kata)}".`,
+    formatJudul('❓', `Ditemukan ${hasil.length} menu untuk "${kata}".`),
     `Pilih menu yang ingin ditandai ${labelStatus(nilai)}:`,
   ];
   if (hasil.length > MAKS_PILIHAN) {
@@ -132,7 +138,8 @@ async function cariDanTawarkan(ctx, argumenMentah, nilai, namaPerintah) {
   const kata = await bacaArgumenWajib(
     ctx,
     argumenMentah,
-    `Gunakan: /${namaPerintah} &lt;nama menu&gt;`
+    `Gunakan: /${namaPerintah} &lt;nama menu&gt;`,
+    `/${namaPerintah} matcha`
   );
   if (kata === null) {
     return;

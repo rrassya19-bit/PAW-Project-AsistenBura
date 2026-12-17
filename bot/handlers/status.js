@@ -3,7 +3,10 @@
 const { cekKoneksi } = require('../../config/database');
 const gemini = require('../../config/gemini');
 const menuService = require('../../services/menuService');
-const { escapeHtml } = require('../../utils/telegramFormat');
+const {
+  formatJudul,
+  formatBaris,
+} = require('../../utils/telegramFormat');
 const { balasPesan } = require('./bantuan');
 
 // Mengubah detik uptime menjadi teks singkat
@@ -60,14 +63,18 @@ async function tanganiStatus(ctx) {
   }
 
   const baris = [
-    '<b>Status Asisten Bura</b>',
-    `Uptime: ${escapeHtml(formatDurasi(process.uptime()))}`,
-    `Database: ${databaseTerhubung ? `Terhubung (${lamaPing} ms)` : 'Terputus'}`,
-    `Jumlah menu: ${escapeHtml(String(jumlahMenu))}`,
-    `Jumlah media: ${escapeHtml(String(jumlahMedia))}`,
-    `Gemini: ${gemini.siap() ? 'Ya' : 'Tidak'}`,
-    `Polling Telegram: ${statusPollingBot()}`,
-    `Node.js: ${escapeHtml(process.version)}`,
+    formatJudul('📊', 'Status Asisten Bura'),
+    '',
+    formatBaris('Uptime', formatDurasi(process.uptime())),
+    formatBaris(
+      'Database',
+      databaseTerhubung ? `Terhubung (${lamaPing} ms)` : 'Terputus'
+    ),
+    formatBaris('Jumlah menu', String(jumlahMenu)),
+    formatBaris('Jumlah media', String(jumlahMedia)),
+    formatBaris('Gemini', gemini.siap() ? 'Ya' : 'Tidak'),
+    formatBaris('Polling Telegram', statusPollingBot()),
+    formatBaris('Node.js', process.version),
   ];
   return balasPesan(ctx, baris.join('\n'));
 }

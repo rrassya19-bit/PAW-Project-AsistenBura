@@ -1,6 +1,15 @@
 // Pembatas percobaan login gagal di memori, tanpa paket tambahan
+const telegramService = require('../services/telegramService');
+const { formatLoginGagalBerulang } = require('../utils/telegramFormat');
+
 const MAKS_GAGAL = 5;
 const JENDELA_MS = 15 * 60 * 1000;
+
+// Pelacak terpisah untuk notifikasi login gagal berulang (10 menit, sekali per periode)
+const BATAS_NOTIFIKASI_GAGAL = 5;
+const JENDELA_NOTIFIKASI_MS = 10 * 60 * 1000;
+let waktuGagalNotifikasi = [];
+let waktuNotifikasiTerakhir = null;
 
 // Catatan percobaan per IP dan per username huruf kecil
 const catatan = new Map();
@@ -88,10 +97,52 @@ function batasLogin(req, res, next) {
   return next();
 }
 
+// Mengirim notifikasi login gagal berulang tanpa menunggu dan tanpa pernah melempar
+function kirimNotifikasiLoginGagal(opsi) {
+  try {
+    const teks = formatLoginGagalBerulang(opsi);
+    const janji = telegramService.kirimKeAdmin(teks);
+    if (janji && typeof janji.catch === 'function') {
+      janji.catch(function () {
+        // Kegagalan notifikasi diabaikan
+      });
+    }
+  } catch (galat) {
+    // Kegagalan notifikasi tidak boleh menggagalkan login
+  }
+}
+
+// Mencatat satu kegagalan global pada jendela 10 menit dan mengirim notifikasi
+// sekali per periode saat mencapai 5 kegagalan; tanpa data sensitif.
+function catatKegagalanUntukNotifikasi() {
+  try {
+    const sekarang = Date.now();
+    waktuGagalNotifikasi = waktuGagalNotifikasi.filter(function (waktu) {
+      return sekarang - waktu < JENDELA_NOTIFIKASI_MS;
+    });
+    waktuGagalNotifikasi.push(sekarang);
+
+    const sudahCukup = waktuGagalNotifikasi.length >= BATAS_NOTIFIKASI_GAGAL;
+    const dalamJeda =
+      waktuNotifikasiTerakhir !== null &&
+      sekarang - waktuNotifikasiTerakhir < JENDELA_NOTIFIKASI_MS;
+    if (sudahCukup && !dalamJeda) {
+      waktuNotifikasiTerakhir = sekarang;
+      kirimNotifikasiLoginGagal({
+        jumlah: waktuGagalNotifikasi.length,
+        waktu: new Date(sekarang),
+      });
+    }
+  } catch (galat) {
+    // Pencatatan notifikasi tidak boleh mengubah perilaku pembatas login
+  }
+}
+
 // Mencatat kegagalan pada IP dan username sekaligus
 function catatGagal(req, username) {
   tambah(kunciIp(req));
   tambah(kunciUsername(username));
+  catatKegagalanUntukNotifikasi();
 }
 
 // Keberhasilan mengatur ulang hitungan username, bukan hitungan IP
@@ -116,9 +167,15 @@ if (typeof pembersih.unref === 'function') {
 // Fungsi reset dipakai skrip pengujian agar setiap skenario terisolasi
 function setelUlangBatasLogin() {
   catatan.clear();
+  waktuGagalNotifikasi = [];
+  waktuNotifikasiTerakhir = null;
 }
 
 module.exports = batasLogin;
+module.exports.MAKS_GAGAL = MAKS_GAGAL;
+module.exports.JENDELA_MS = JENDELA_MS;
+module.exports.BATAS_NOTIFIKASI_GAGAL = BATAS_NOTIFIKASI_GAGAL;
+module.exports.JENDELA_NOTIFIKASI_MS = JENDELA_NOTIFIKASI_MS;
 module.exports.catatGagal = catatGagal;
 module.exports.catatSukses = catatSukses;
 module.exports.setelUlangBatasLogin = setelUlangBatasLogin;

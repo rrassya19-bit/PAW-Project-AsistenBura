@@ -93,6 +93,7 @@ describe('/status', function () {
     expect(parameter.disable_web_page_preview).toBe(true);
     expect(parameter.link_preview_options).toEqual({ is_disabled: true });
     const teks = parameter.text;
+    expect(teks).toContain('📊 <b>Status Asisten Bura</b>');
     expect(teks).toContain('Status Asisten Bura');
     expect(teks).toContain('Uptime: ');
     expect(teks).toContain('Database: Terhubung (');

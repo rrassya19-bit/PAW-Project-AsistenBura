@@ -3,12 +3,20 @@
 // batas antrean 50, batas waktu 5 detik, dan seluruh galat disamarkan.
 const { Api } = require('node-telegram-bot-api');
 const telegramConfig = require('../config/telegram');
-const { pecahPesan, pesanGalatAman } = require('../utils/telegramFormat');
+const {
+  pecahPesan,
+  pesanGalatAman,
+  formatPertanyaanBelumTerjawab,
+} = require('../utils/telegramFormat');
 
 // Pengaturan antrean dan batas waktu pengiriman
 const JEDA_MIN_MS = 350;
 const MAKS_ANTREAN = 50;
 const BATAS_WAKTU_MS = 5000;
+
+// Batas notifikasi pertanyaan chatbot belum terjawab per jam
+const BATAS_PERTANYAAN_PER_JAM = 5;
+const JENDELA_PERTANYAAN_MS = 60 * 60 * 1000;
 
 // Keadaan antrean di memori proses
 let antrean = [];
@@ -22,6 +30,11 @@ let generasi = 0;
 // Klien API Telegram; dapat diganti tiruan saat pengujian
 let apiTiruan = null;
 let apiAsli = null;
+
+// Pelacak notifikasi pertanyaan chatbot: waktu kirim dalam jendela 1 jam
+// dan jumlah pertanyaan yang terlewat karena kuota penuh
+let waktuPertanyaan = [];
+let kelebihanPertanyaan = 0;
 
 // Mengambil klien API; dibuat malas agar tidak ada koneksi sebelum dibutuhkan
 function ambilApi() {
@@ -203,6 +216,49 @@ function kirimKeAdmin(teks) {
   });
 }
 
+// Mengirim notifikasi pertanyaan chatbot yang belum terjawab secara fire-and-forget.
+// Maksimal 5 notifikasi per jam; kelebihan dihitung dan disebut pada notifikasi berikutnya.
+// Galat, kuota habis, dan batas laju tidak pernah memanggil fungsi ini dari chatService.
+function kirimPertanyaanBelumTerjawab(pesan, opsi) {
+  try {
+    // Saat pengujian otomatis tanpa klien tiruan, tidak ada pengiriman maupun kuota terpakai
+    if (process.env.NODE_ENV === 'test' && !apiTiruan) {
+      return Promise.resolve(false);
+    }
+    if (telegramConfig.mode() !== 'lengkap') {
+      return Promise.resolve(false);
+    }
+    const isi = typeof pesan === 'string' ? pesan.trim() : '';
+    if (!isi) {
+      return Promise.resolve(false);
+    }
+
+    const sekarang = Date.now();
+    const dalamJendela = waktuPertanyaan.filter(function (waktu) {
+      return sekarang - waktu < JENDELA_PERTANYAAN_MS;
+    });
+    waktuPertanyaan = dalamJendela;
+
+    if (dalamJendela.length >= BATAS_PERTANYAAN_PER_JAM) {
+      kelebihanPertanyaan += 1;
+      return Promise.resolve(false);
+    }
+
+    const pengaturan = opsi && typeof opsi === 'object' ? opsi : {};
+    const teks = formatPertanyaanBelumTerjawab(isi, {
+      waktu: pengaturan.waktu || new Date(sekarang),
+      kelebihan: kelebihanPertanyaan,
+    });
+    // Kuota dihitung saat notifikasi akan dikirim; catatan kelebihan direset
+    dalamJendela.push(sekarang);
+    waktuPertanyaan = dalamJendela;
+    kelebihanPertanyaan = 0;
+    return kirimKeAdmin(teks);
+  } catch (galat) {
+    return Promise.resolve(false);
+  }
+}
+
 // Menyuntikkan klien API tiruan untuk pengujian tanpa jaringan
 function aturApiTiruan(apiPalsu) {
   apiTiruan = apiPalsu || null;
@@ -228,6 +284,8 @@ function setelUlang() {
   }
   apiTiruan = null;
   apiAsli = null;
+  waktuPertanyaan = [];
+  kelebihanPertanyaan = 0;
 }
 
 // Status antrean untuk pengujian
@@ -243,7 +301,10 @@ module.exports = {
   JEDA_MIN_MS,
   MAKS_ANTREAN,
   BATAS_WAKTU_MS,
+  BATAS_PERTANYAAN_PER_JAM,
+  JENDELA_PERTANYAAN_MS,
   kirimKeAdmin,
+  kirimPertanyaanBelumTerjawab,
   aturApiTiruan,
   setelUlang,
   statusAntrean,

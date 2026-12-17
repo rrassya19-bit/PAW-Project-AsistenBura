@@ -122,11 +122,21 @@ describe('perintah /habis dan /ada', function () {
   it('meminta argumen dan menolak argumen terlalu panjang', async function () {
     const kosong = buatCtxPesan({ text: '/habis' });
     await umum.tanganiPesan(kosong);
-    expect(ambilTeksReply(kosong)).toContain('Gunakan: /habis &lt;nama menu&gt;');
+    const teksKosong = ambilTeksReply(kosong);
+    expect(teksKosong).toContain('Gunakan: /habis &lt;nama menu&gt;');
+    expect(teksKosong).toContain('Ketik /habis matcha');
+
+    const kosongAda = buatCtxPesan({ text: '/ada' });
+    await umum.tanganiPesan(kosongAda);
+    const teksKosongAda = ambilTeksReply(kosongAda);
+    expect(teksKosongAda).toContain('Gunakan: /ada &lt;nama menu&gt;');
+    expect(teksKosongAda).toContain('Ketik /ada matcha');
 
     const panjang = buatCtxPesan({ text: '/ada ' + 'a'.repeat(51) });
     await umum.tanganiPesan(panjang);
-    expect(ambilTeksReply(panjang)).toContain('Maksimal 50 karakter');
+    const teksPanjang = ambilTeksReply(panjang);
+    expect(teksPanjang).toContain('Maksimal 50 karakter');
+    expect(teksPanjang).toContain('Ketik /ada matcha');
     expect(menuService.cariNama).not.toHaveBeenCalled();
   });
 
@@ -143,7 +153,7 @@ describe('perintah /habis dan /ada', function () {
     await umum.tanganiPesan(ctx);
 
     const teks = ambilTeksReply(ctx);
-    expect(teks).toContain('Konfirmasi perubahan status menu:');
+    expect(teks).toContain('📝 <b>Konfirmasi perubahan status menu:</b>');
     expect(teks).toContain('Nama: Matcha &lt;Panas&gt; &amp; Manis');
     expect(teks).toContain('Kategori: Non Coffee');
     expect(teks).toContain('Harga: Rp 28.000');
@@ -182,6 +192,7 @@ describe('perintah /habis dan /ada', function () {
     const ctx = buatCtxPesan({ text: '/ada matcha' });
     await umum.tanganiPesan(ctx);
     const teks = ambilTeksReply(ctx);
+    expect(teks).toContain('📝 <b>Konfirmasi perubahan status menu:</b>');
     expect(teks).toContain('Status sekarang: Habis');
     expect(teks).toContain('Status baru: Tersedia');
     expect(ketersediaan.jumlahKonfirmasi()).toBe(1);

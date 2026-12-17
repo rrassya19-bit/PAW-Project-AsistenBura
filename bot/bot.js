@@ -4,6 +4,7 @@
 const { Bot, NetworkError, TimeoutError } = require('node-telegram-bot-api');
 const telegramConfig = require('../config/telegram');
 const { pesanGalatAman } = require('../utils/telegramFormat');
+const daftarPerintah = require('./daftarPerintah');
 const keamanan = require('./handlers/keamanan');
 const umum = require('./handlers/umum');
 const callback = require('./handlers/callback');
@@ -37,6 +38,33 @@ function pasangPenanganan(bot) {
   bot.on('callback_query', async function (ctx) {
     await callback.tanganiCallback(ctx);
   });
+}
+
+// Mendaftarkan daftar perintah bot untuk chat admin tanpa menunda polling;
+// galat hanya dicatat aman dan tidak pernah menggagalkan startup bot.
+function daftarkanPerintahBot(bot, chatId) {
+  try {
+    if (!bot || !bot.api || typeof bot.api.setMyCommands !== 'function') {
+      return;
+    }
+    const hasil = bot.api.setMyCommands({
+      commands: daftarPerintah.daftarBotCommand(),
+      scope: { type: 'chat', chat_id: chatId },
+    });
+    if (hasil && typeof hasil.catch === 'function') {
+      hasil.catch(function (galat) {
+        console.error(
+          '[telegram] gagal mendaftarkan daftar perintah: ' +
+            pesanGalatAman(galat, telegramConfig.konfigurasi.token)
+        );
+      });
+    }
+  } catch (galat) {
+    console.error(
+      '[telegram] gagal mendaftarkan daftar perintah: ' +
+        pesanGalatAman(galat, telegramConfig.konfigurasi.token)
+    );
+  }
 }
 
 // Mengambil kode status HTTP/API dari galat tanpa membaca objek mentahnya
@@ -251,6 +279,8 @@ async function mulai(opsi) {
       );
     } else {
       console.log('Telegram: bot aktif (long polling). Notifikasi admin aktif.');
+      // Daftar perintah hanya dipasang untuk chat admin pada mode lengkap
+      daftarkanPerintahBot(bot, telegramConfig.konfigurasi.chatId);
     }
 
     const opsiPolling = {

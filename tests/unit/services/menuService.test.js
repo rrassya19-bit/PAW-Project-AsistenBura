@@ -82,20 +82,20 @@ describe('menuService.tambah', function () {
     expect(produkModel.tambah).toHaveBeenCalledWith(produk);
     expect(kirimKeAdmin).toHaveBeenCalledTimes(1);
     const teks = kirimKeAdmin.mock.calls[0][0];
-    expect(teks).toContain('<b>MENU BARU DITAMBAHKAN</b>');
-    expect(teks).toContain('Nama: Kopi &lt;Panas&gt; &amp; Manis');
+    expect(teks).toContain('✅ <b>Menu Baru</b>');
+    expect(teks).toContain('<b>Kopi &lt;Panas&gt; &amp; Manis</b>');
     expect(teks).toContain('Kategori: Teh &amp; Kopi');
     expect(teks).toContain('Harga: Rp 27.000 – Rp 30.000');
     expect(teks).toContain('Status: Tersedia');
-    expect(teks).toContain('Sumber: Halaman admin');
-    expect(teks).toContain(`Waktu: ${formatWaktu(WAKTU)}`);
+    expect(teks).toContain('<i>Sumber: Halaman admin</i>');
+    expect(teks).toContain(`<i>Waktu: ${formatWaktu(WAKTU)}</i>`);
   });
 
   it('memakai sumber Telegram bila diberikan dan tidak mengirim saat hasil null', async function () {
     const produk = daftarProduk[0];
     vi.spyOn(produkModel, 'tambah').mockResolvedValueOnce(produk);
     await menuService.tambah(produk, { sumber: 'Telegram', waktu: WAKTU });
-    expect(kirimKeAdmin.mock.calls[0][0]).toContain('Sumber: Telegram');
+    expect(kirimKeAdmin.mock.calls[0][0]).toContain('<i>Sumber: Telegram</i>');
 
     vi.spyOn(produkModel, 'tambah').mockResolvedValueOnce(null);
     expect(await menuService.tambah(produk)).toBeNull();
@@ -142,11 +142,13 @@ describe('menuService.ubah', function () {
     expect(produkModel.ubah).toHaveBeenCalledWith(2, baru);
     expect(kirimKeAdmin).toHaveBeenCalledTimes(1);
     const teks = kirimKeAdmin.mock.calls[0][0];
-    expect(teks).toContain('<b>MENU DIUBAH</b>');
-    expect(teks).toContain('Nama: Magic');
-    expect(teks).toContain('Harga: Rp 32.000 – Rp 37.000 -> Rp 35.000 – Rp 37.000');
-    expect(teks).toContain('Status: Tersedia -> Habis');
-    expect(teks).toContain('Sumber: Halaman admin');
+    expect(teks).toContain('✏️ <b>Menu Diubah</b>');
+    expect(teks).toContain('<b>Magic</b>');
+    expect(teks).toContain(
+      'Harga: <s>Rp 32.000 – Rp 37.000</s> → <b>Rp 35.000 – Rp 37.000</b>'
+    );
+    expect(teks).toContain('Status: <s>Tersedia</s> → <b>Habis</b>');
+    expect(teks).toContain('<i>Sumber: Halaman admin</i>');
     expect(teks).not.toContain('Kategori:');
     expect(teks).not.toContain('Deskripsi:');
     expect(teks).not.toContain('Foto:');
@@ -173,12 +175,12 @@ describe('menuService.hapus', function () {
 
     expect(hasil).toBe(produk);
     const teks = kirimKeAdmin.mock.calls[0][0];
-    expect(teks).toContain('<b>MENU DIHAPUS</b>');
-    expect(teks).toContain('Nama: Matcha');
+    expect(teks).toContain('🗑️ <b>Menu Dihapus</b>');
+    expect(teks).toContain('<b>Matcha</b>');
     expect(teks).toContain('Kategori: Non Coffee');
     expect(teks).toContain('Harga terakhir: Rp 28.000');
-    expect(teks).toContain('Sumber: Halaman admin');
-    expect(teks).toContain(`Waktu: ${formatWaktu(WAKTU)}`);
+    expect(teks).toContain('<i>Sumber: Halaman admin</i>');
+    expect(teks).toContain(`<i>Waktu: ${formatWaktu(WAKTU)}</i>`);
   });
 
   it('tidak mengirim notifikasi saat hasil null atau model melempar', async function () {
@@ -208,10 +210,10 @@ describe('menuService.setTersedia', function () {
     expect(produkModel.setTersedia).toHaveBeenCalledWith(3, false);
     expect(kirimKeAdmin).toHaveBeenCalledTimes(1);
     const teks = kirimKeAdmin.mock.calls[0][0];
-    expect(teks).toContain('<b>MENU DIUBAH</b>');
-    expect(teks).toContain('Nama: Matcha');
-    expect(teks).toContain('Status: Tersedia -> Habis');
-    expect(teks).toContain('Sumber: Telegram');
+    expect(teks).toContain('✏️ <b>Menu Diubah</b>');
+    expect(teks).toContain('<b>Matcha</b>');
+    expect(teks).toContain('Status: <s>Tersedia</s> → <b>Habis</b>');
+    expect(teks).toContain('<i>Sumber: Telegram</i>');
     expect(teks).not.toContain('Harga:');
     expect(teks).not.toContain('Kategori:');
   });

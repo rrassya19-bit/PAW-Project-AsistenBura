@@ -4,7 +4,23 @@ const config = require('../config');
 const instruksi = require('../config/instruksi');
 const geminiService = require('./geminiService');
 const konteksService = require('./konteksService');
+const telegramService = require('./telegramService');
 const guardrail = require('../utils/guardrail');
+
+// Memberi tahu admin tentang pertanyaan belum terjawab tanpa menunda respons web;
+// galat sinkron maupun promise yang ditolak tidak pernah menggagalkan jawaban.
+function beritahuPertanyaanBelumTerjawab(pesan) {
+  try {
+    const janji = telegramService.kirimPertanyaanBelumTerjawab(pesan);
+    if (janji && typeof janji.catch === 'function') {
+      janji.catch(function () {
+        // Kegagalan notifikasi diabaikan
+      });
+    }
+  } catch (galat) {
+    // Kegagalan notifikasi diabaikan
+  }
+}
 
 // Kode rahasia dibuat sekali per proses dan tidak pernah dikirim ke klien
 const kodeRahasia = 'RAHASIA-' + crypto.randomBytes(12).toString('hex');
@@ -108,6 +124,8 @@ async function jawab({ pesan, ip }) {
   if (!hasilJson || hasilJson.dalamKonteks !== true) {
     // Log mencatat jawaban tanpa data
     console.log(`[chat] ip=${ip} panjang=${pesan.length} hasil=tanpa-data ms=${Date.now() - mulai}`);
+    // Admin diberi tahu pertanyaan yang belum terjawab tanpa menunggu pengiriman
+    beritahuPertanyaanBelumTerjawab(pesan);
     // Pesan standar dikembalikan tanpa meneruskan teks model
     return { jawaban: instruksi.PESAN_TIDAK_ADA_DATA, dalamKonteks: false, menuDirujuk: [] };
   }
