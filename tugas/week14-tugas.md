@@ -8,10 +8,10 @@
 - Nama: Ahmad Rassya Maulana
 - NIM: 20250140157
 - Repositori: https://github.com/rrassya19-bit/PAW-Project-AsistenBura
-- Tanggal pengujian: [ISI TANGGAL] (Asia/Jakarta)
+- Tanggal pengujian: 19 Desember 2026 (Asia/Jakarta)
 - Lingkungan uji: Node.js v26.13.0, npm 11.20.0, Express 5.3.0, `node-telegram-bot-api` 2.5.0, Vitest 5.1.2, dan PostgreSQL dengan driver `pg` 8.23.1.
 - Daftar screenshot: [screenshots/week14/DAFTAR-SCREENSHOT.md](screenshots/week14/DAFTAR-SCREENSHOT.md)
-- Status screenshot: saat laporan diperbarui, folder `screenshots/week14/` belum berisi berkas gambar apa pun (hanya `DAFTAR-SCREENSHOT.md`), sehingga laporan ini tidak menyisipkan gambar. Nomor dan keterangan screenshot di bawah adalah rencana sesuai daftar.
+- Status screenshot: 19 dari 22 screenshot wajib sudah tersedia sebagai tangkapan nyata di `screenshots/week14/`, ditambah 32 gambar pendukung `tambahan-*` (total 51 gambar, belum termasuk berkas metadata `._*`). Screenshot `01`, `03`, dan `08` belum diambil karena alasan keamanan/akses yang dijelaskan di bawah dan masing-masing sudah diberi langkah manual. Beberapa gambar wajib merupakan gabungan potongan tangkapan nyata yang diberi keterangan jujur pada gambar dan laporan: `02` (dua tangkapan popup daftar perintah), `15` (dua tangkapan `/stok` dan `/media`), dan `18` (tiga potongan notifikasi halaman admin). Gambar `12` menampilkan hasil tombol kategori; hasil `/menu kopi` yang tidak ditemukan dan padanan positif `/menu coffee` disertakan sebagai gambar tambahan.
 
 Saya mengerjakan integrasi ini dalam lima tahap. Tahap pertama menyiapkan konfigurasi, formatter, layanan pengiriman, dan siklus hidup bot. Tahap kedua sampai keempat menambahkan notifikasi menu, perintah admin, dan pengujian. Tahap kelima menyusun dokumentasi dan daftar screenshot. Setelah itu saya menyempurnakan format HTML yang seragam, panel `/help` dan `/start`, tombol aksi `/menu`, pendaftaran perintah lewat `setMyCommands`, notifikasi pertanyaan chatbot belum terjawab, notifikasi login admin gagal berulang, serta hardening perintah. Seluruh rahasia pada laporan ini ditulis sebagai placeholder. Saya tidak pernah menyalin token asli ke kode, log, atau laporan.
 
@@ -26,9 +26,11 @@ Langkah pembuatan bot di Telegram:
 5. Saya menyalin Chat ID dari balasan `/id` ke `TELEGRAM_CHAT_ID`, lalu mulai ulang server.
 6. Pada mode lengkap, `bot/bot.js` mendaftarkan 14 perintah secara otomatis lewat `setMyCommands` dengan scope chat admin. Saya tidak perlu mengirim `/setcommands` manual ke BotFather.
 
-Screenshot 1. Bot berhasil dibuat lewat BotFather. Token sudah ditutup.
+**Screenshot 1 (`01-botfather-buat-bot.png`, belum diambil).** Bot sudah dibuat sebelum sesi pengujian ini, dan membuka riwayat BotFather berisiko menampilkan token asli. Sesuai ketentuan, token tidak boleh tampil, jadi screenshot tidak diambil ulang. Langkah manual: buka `@BotFather`, kirim `/newbot`, isi nama dan username bot, lalu ambil tangkapan pesan berhasil dibuat dengan bagian token disensor.
 
-Screenshot 2. Daftar perintah yang terdaftar otomatis lewat `setMyCommands` pada chat admin. Pengikatan perintah hanya terjadi di mode lengkap dan tidak memengaruhi mode setup maupun nonaktif.
+![Daftar 14 perintah bot pada popup Telegram](screenshots/week14/02-botfather-daftar-perintah.png)
+
+**Screenshot 2.** Daftar perintah yang terdaftar otomatis lewat `setMyCommands` pada chat admin, terlihat dari popup `/` di Telegram. Karena satu bidikan Telegram hanya memuat 10 baris, gambar ini adalah gabungan dua tangkapan nyata layar Telegram (10 perintah atas dan 4 perintah lanjutan setelah scroll) dan diberi catatan pada bagian bawah gambar. Ke-14 perintah tampil: `menu`, `kategori`, `cari`, `harga`, `termurah`, `termahal`, `stok`, `habis`, `ada`, `status`, `media`, `id`, `start`, dan `help`. Pengikatan perintah hanya terjadi di mode lengkap dan tidak memengaruhi mode setup maupun nonaktif; `/setcommands` tidak dikirim manual.
 
 Variabel lingkungan baru hanya tiga. Contohnya ada di `.env.example` dengan placeholder, bukan token asli. Nilai contoh untuk dokumentasi (bukan kredensial sebenarnya):
 
@@ -44,7 +46,7 @@ TELEGRAM_BOT_ENABLED=true
 | `TELEGRAM_CHAT_ID` | Ya untuk mode lengkap | Chat ID admin pengelola. Kosong dengan token terisi berarti mode setup. |
 | `TELEGRAM_BOT_ENABLED` | Tidak | Bila bernilai `false`, bot dan notifikasi nonaktif walaupun token dan Chat ID terisi. Nilai lain atau tidak diisi membuat bot aktif selama token tersedia. |
 
-Screenshot 3. Variabel Telegram pada `.env`. Token dan nilai rahasia disensor.
+**Screenshot 3 (`03-env-variabel-telegram.png`, belum diambil).** Berkas `.env` tidak dibaca dan tidak ditampilkan sesuai instruksi, dan `.env` juga tidak diubah selama pengujian. Nilai contoh di atas hanya placeholder untuk dokumentasi. Langkah manual: buka `.env` di editor, gulir ke bagian tiga variabel Telegram, lalu ambil tangkapan dengan nilai token dan Chat ID disensor serta rahasia lain di luar layar.
 
 Mode bot yang saya terapkan:
 
@@ -56,11 +58,17 @@ Mode bot yang saya terapkan:
 
 Saat `NODE_ENV=test`, bot selalu nonaktif. Saya juga menambahkan penjaga di layanan notifikasi agar pengujian otomatis tidak pernah memanggil Telegram sungguhan.
 
-Screenshot 4. Log server pada mode setup.
+![Log server mode setup](screenshots/week14/04-terminal-mode-setup.png)
 
-Screenshot 5. Balasan `/id` yang menampilkan Chat ID pengirim.
+**Screenshot 4.** Log server pada mode setup. Pengujian dilakukan dengan override lingkungan sementara `TELEGRAM_CHAT_ID= npm start` agar `.env` tidak diubah; log menampilkan `Telegram: bot aktif dalam mode setup. Silakan kirim /id ke bot untuk mengetahui Chat ID. Notifikasi dimatikan.` dan tidak memanggil `setMyCommands`.
 
-Screenshot 6. Log server pada mode lengkap dengan long polling aktif.
+![Balasan /id berisi Chat ID](screenshots/week14/05-bot-id.png)
+
+**Screenshot 5.** Balasan `/id` pada mode setup: `Chat ID Anda: 6985229485`. Tangkapan dipotong hanya pada bagian perintah `/id` dan balasannya agar tidak menampilkan data menu.
+
+![Log server mode lengkap](screenshots/week14/06-terminal-mode-lengkap.png)
+
+**Screenshot 6.** Log server pada mode lengkap dengan long polling aktif: `Telegram: bot aktif (long polling). Notifikasi admin aktif.` bersama log server, sesi admin, Gemini, database, dan status API. Tidak ada token, Chat ID, atau rahasia yang tampil.
 
 ## 3. Arsitektur Integrasi
 
@@ -287,25 +295,75 @@ Alur tombol aksi `/menu`:
 - `Kembali`: menjawab callback `Kembali ke ringkasan menu.` lalu mengirim ulang ringkasan `/menu`.
 - Callback dari bukan admin ditolak dengan `Maaf, perintah ini khusus pengelola.` tanpa menampilkan data.
 
-Screenshot 7. Balasan `/start` untuk admin dengan panel kelompok perintah.
+![Balasan /start untuk admin](screenshots/week14/07-bot-start-admin.png)
 
-Screenshot 8. Balasan `/start` untuk non-admin.
+**Screenshot 7.** Balasan `/start` untuk admin dengan sapaan pengelola dan panel `🤖 Panel Pengelola` berisi kelompok Menu, Stok, Sistem, dan Info dengan satu baris `Contoh:` per kelompok.
 
-Screenshot 9. Perintah non-admin ditolak tanpa data.
+**Screenshot 8 (`08-bot-start-nonadmin.png`, belum diambil).** Tidak ada akun/chat non-admin yang dapat dibuka dengan aman karena daftar chat berisi data pribadi orang lain dan tidak boleh difoto. Perilaku `/start` non-admin diverifikasi lewat tes otomatis (`Bot ini khusus pengelola Bura Bura Coffee`). Langkah manual: masuk ke akun non-admin yang tepercaya, kirim `/start` ke bot, lalu ambil tangkapan hanya balasan bot tanpa data pribadi lain.
 
-Screenshot 10. Panel kelompok perintah dan daftar 14 perintah pada `/help`.
+![Penolakan perintah non-admin](screenshots/week14/09-bot-perintah-nonadmin-ditolak.png)
 
-Screenshot 11. Ringkasan kategori `/menu` dengan tombol kategori serta tombol aksi `Stok`, `Status`, dan `Kembali`.
+**Screenshot 9.** Perintah non-admin ditolak tanpa data. Tangkapan diambil dari chat admin saat server dijalankan dengan override `TELEGRAM_CHAT_ID=1`, sehingga bot memperlakukan chat admin sebagai non-admin. `/menu` pertama dibalas `Maaf, perintah ini khusus pengelola.` (22.46), lalu `/menu` kedua dalam 30 detik tidak dibalas.
 
-Screenshot 12. Hasil tombol kategori dan `/menu kopi`.
+![Panel /help admin](screenshots/week14/10-bot-help-admin.png)
 
-Screenshot 13. Hasil `/harga` dan `/cari`.
+**Screenshot 10.** Panel kelompok perintah dan daftar lengkap 14 perintah pada `/help`.
 
-Screenshot 14. Hasil `/kategori`, `/termurah`, dan `/termahal`.
+![Ringkasan /menu admin](screenshots/week14/11-bot-menu-ringkasan.png)
 
-Screenshot 15. Hasil `/stok` dan `/media`.
+**Screenshot 11.** Ringkasan `/menu` berisi `☕ Menu Bura Bura Coffee`, `33 menu · 6 kategori`, rentang harga tiap kategori, footer miring, tombol kategori, serta tombol aksi `Stok`, `Status`, dan `Kembali`.
 
-Screenshot 16. Hasil `/status` tanpa rahasia.
+![Daftar menu dari tombol kategori](screenshots/week14/12-bot-menu-kategori.png)
+
+**Screenshot 12.** Daftar menu dari tombol inline kategori `Coffee Milk Based (5)`: lima menu beserta harga dan status tampil. Data database berbahasa Inggris, sehingga `/menu kopi` membalas `Menu untuk kategori "kopi" tidak ditemukan.` (bukti di bawah) dan padanan positifnya `/menu coffee` menampilkan 27 menu.
+
+![Tangkapan /menu kopi](screenshots/week14/tambahan-12c-bot-menu-kopi.png)
+
+**Tambahan 12c.** Tangkapan nyata `/menu kopi` pada pukul 22.29 yang membalas tidak ditemukan.
+
+![Tangkapan /menu coffee](screenshots/week14/tambahan-12b-bot-menu-coffee.png)
+
+**Tambahan 12b.** Tangkapan nyata `/menu coffee` pada pukul 22.30 yang menampilkan 27 menu beserta kategori, harga, dan status.
+
+![Hasil /harga dan /cari](screenshots/week14/13-bot-harga-dan-cari.png)
+
+**Screenshot 13.** Hasil `/harga matcha` (detail Menu Matcha, Non Coffee, Rp 28.000, Tersedia), `/harga kopi` (tidak ditemukan karena data berbahasa Inggris), dan `/cari susu` (tidak ditemukan). Pada berkas tambahan tersedia `/harga butter` dengan 2 hasil ringkas (tambahan 13b), `/cari milk` dengan 13 hasil dan 10 ditampilkan (tambahan 13c), serta uji payload injeksi (tambahan 10c).
+
+![Tangkapan /harga butter](screenshots/week14/tambahan-13b-harga-butter-2-hasil.png)
+
+**Tambahan 13b.** Tangkapan nyata `/harga butter` dengan dua hasil ringkas.
+
+![Tangkapan /cari milk](screenshots/week14/tambahan-13c-cari-milk-10-hasil.png)
+
+**Tambahan 13c.** Tangkapan nyata `/cari milk`: 13 hasil ditemukan dan maksimal 10 ditampilkan.
+
+![Hasil /kategori, /termurah, /termahal](screenshots/week14/14-bot-kategori-termurah-termahal.png)
+
+**Screenshot 14.** Hasil `/kategori` (6 kategori berisi total 33 menu), `/termurah 3` (Extra Sugar Rp 3.000, Extra Shot Rp 5.000, Oatside Rp 6.000), dan `/termahal 3` (Boring Dirty Rp 45.000, Montblanc Rp 37.000, Dirty Rp 35.000).
+
+![Validasi termurah 0](screenshots/week14/tambahan-11b-termurah-0.png)
+
+**Tambahan 11b.** Validasi `/termurah 0`: `Jumlah harus bilangan bulat 1 sampai 15.` beserta contoh `Ketik /termurah 5`.
+
+![Validasi termurah 16](screenshots/week14/tambahan-11c-termurah-16.png)
+
+**Tambahan 11c.** Validasi `/termurah 16`: pesan penggunaan yang sama.
+
+![Validasi termurah abc](screenshots/week14/tambahan-11d-termurah-abc.png)
+
+**Tambahan 11d.** Validasi `/termurah abc`: pesan penggunaan yang sama.
+
+![Hasil /stok dan /media](screenshots/week14/15-bot-stok-dan-media.png)
+
+**Screenshot 15.** Gabungan dua tangkapan nyata chat bot Telegram (diberi catatan pada bagian bawah gambar): `/stok` pukul 22.41 saat `Menu Uji Telegram` habis (Total 34, Tersedia 33, Habis 1, daftar menu habis) dan `/media` pukul 22.33 (Foto 75, Video 5, Total 80, tiga media terbaru berupa nama berkas aman tanpa path server). Tangkapan penuh `/media` tersimpan sebagai gambar tambahan di bawah.
+
+![Tangkapan penuh /media](screenshots/week14/tambahan-15-bot-media.png)
+
+**Tambahan 15.** Tangkapan layar penuh `/media` asli.
+
+![Hasil /status](screenshots/week14/16-bot-status.png)
+
+**Screenshot 16.** Hasil `/status` tanpa rahasia: `📊 Status Asisten Bura`, Uptime 7 menit 6 detik, Database Terhubung (1 ms), Jumlah menu 33, Jumlah media 80, Gemini Ya, Polling Telegram Berjalan, dan Node.js v26.13.0.
 
 Alur `/habis` dan `/ada`:
 
@@ -316,17 +374,53 @@ Alur `/habis` dan `/ada`:
 - Konfirmasi disimpan di memori selama 2 menit. Setelah kedaluwarsa atau setelah server mulai ulang, tombol lama dibalas dengan frasa `konfirmasi kedaluwarsa`.
 - Harga tidak dapat diubah dan menu tidak dapat dihapus lewat Telegram. Bot juga tidak menyimpan riwayat percakapan dan tidak memiliki `/caption` atau `/tanyabot`.
 
-Screenshot 17. Konfirmasi ketersediaan dan notifikasi `✏️ Menu Diubah` dengan `Sumber: Telegram`.
+![Konfirmasi ketersediaan Telegram](screenshots/week14/17-bot-ketersediaan-telegram.png)
 
-Screenshot 18. Notifikasi `✅ Menu Baru`, `✏️ Menu Diubah`, dan `🗑️ Menu Dihapus` dari halaman admin.
+**Screenshot 17.** Konfirmasi ketersediaan dan notifikasi `✏️ Menu Diubah` dengan `Status: Tersedia → Habis`, `Sumber: Telegram`, dan waktu 19 Desember 2026 pukul 22.40.
 
-Screenshot 19. Tombol konfirmasi lama menghasilkan pesan kedaluwarsa.
+![Notifikasi halaman admin](screenshots/week14/18-notifikasi-halaman-admin.png)
 
-Screenshot 20. Tombol aksi `Stok`, `Status`, dan `Kembali` pada `/menu`.
+**Screenshot 18.** Gabungan tiga potongan tangkapan nyata chat bot Telegram (diberi catatan pada bagian bawah gambar) untuk notifikasi dari halaman admin: `✅ Menu Baru` (22.38), `✏️ Menu Diubah` hanya pada field harga yang berubah dalam format coret dan tebal (22.39), serta `🗑️ Menu Dihapus` (22.43). Berkas potongan individualnya ada di tambahan 18a, 18b, dan 18c.
 
-Screenshot 21. Notifikasi `❓ Pertanyaan Belum Terjawab` dari chatbot.
+![Notifikasi Menu Baru](screenshots/week14/tambahan-18a-notif-menu-baru.png)
 
-Screenshot 22. Notifikasi `🚨 Login Admin Gagal Berulang` tanpa data sensitif.
+**Tambahan 18a.** Potongan tangkapan nyata notifikasi `✅ Menu Baru`.
+
+![Notifikasi Menu Diubah](screenshots/week14/tambahan-18b-notif-menu-diubah.png)
+
+**Tambahan 18b.** Potongan tangkapan nyata notifikasi `✏️ Menu Diubah` dari halaman admin.
+
+![Notifikasi Menu Dihapus](screenshots/week14/tambahan-18c-notif-menu-dihapus.png)
+
+**Tambahan 18c.** Potongan tangkapan nyata notifikasi `🗑️ Menu Dihapus`.
+
+![Konfirmasi kedaluwarsa](screenshots/week14/19-konfirmasi-kedaluwarsa.png)
+
+**Screenshot 19.** Tombol `Ya` lama pada konfirmasi `/habis Matcha` diklik setelah 221 detik (>2 menit) dan dibalas `Maaf, konfirmasi kedaluwarsa. Silakan ulangi perintah.` pukul 23.02. Status Matcha tidak berubah (`Tersedia`, harga Rp 28.000). Menu uji sudah dihapus sehingga pengujian memakai Matcha yang tidak diubah statusnya. Tangkapan konfirmasi sebelum diklik ada di tambahan 19a.
+
+![Konfirmasi sebelum tombol diklik](screenshots/week14/tambahan-19a-konfirmasi-sebelum-klik.png)
+
+**Tambahan 19a.** Konfirmasi `/habis Matcha` sebelum tombol `Ya` diklik.
+
+![Tombol aksi kembali](screenshots/week14/20-bot-tombol-aksi-menu.png)
+
+**Screenshot 20.** Tombol aksi `/menu` bagian `Kembali`: callback dijawab dengan toast `Kembali ke ringkasan menu.` lalu ringkasan menu dikirim ulang. Balasan `Stok` dan `Status` ada di gambar tambahan di bawah.
+
+![Tombol aksi Stok](screenshots/week14/tambahan-20-bot-tombol-stok.png)
+
+**Tambahan 20a.** Tombol `Stok`: callback dijawab `Menampilkan ringkasan stok.` lalu ringkasan stok tampil (Total 33, Tersedia 33, Habis 0 saat itu).
+
+![Tombol aksi Status](screenshots/week14/tambahan-20-bot-tombol-status.png)
+
+**Tambahan 20b.** Tombol `Status`: callback dijawab `Menampilkan status bot.` lalu ringkasan status tampil.
+
+![Notifikasi pertanyaan chatbot](screenshots/week14/21-notifikasi-pertanyaan-chatbot.png)
+
+**Screenshot 21.** Notifikasi `❓ Pertanyaan Belum Terjawab` dari chatbot: `Pertanyaan: Apakah ada wifi?`, waktu miring 19 Desember 2026 pukul 22.44, tanpa pratinjau tautan.
+
+![Notifikasi login gagal berulang](screenshots/week14/22-notifikasi-login-gagal.png)
+
+**Screenshot 22.** Notifikasi `🚨 Login Admin Gagal Berulang` tanpa data sensitif: `Terdeteksi 5 percobaan login gagal dalam 10 menit.` dan waktu miring pukul 22.55. Tidak memuat username, password, cookie sesi, token, atau isi form login.
 
 Perintah yang tidak dibuat:
 
@@ -399,34 +493,112 @@ Prinsip pengujian:
 
 ## 9. Pengujian Manual
 
-Tabel berikut saya isi setelah langkah benar-benar saya coba di Telegram dan aplikasi. Kolom hasil hanya berisi placeholder sampai pengujian selesai. Daftar screenshot yang dipakai ada di [screenshots/week14/DAFTAR-SCREENSHOT.md](screenshots/week14/DAFTAR-SCREENSHOT.md).
+Tabel berikut sudah diisi berdasarkan pengujian nyata pada 19 Desember 2026 (WIB) di Telegram, halaman web, dan lingkungan server lokal. Semua nilai rahasia ditulis sebagai placeholder atau tidak ditampilkan. Daftar screenshot yang dipakai ada di [screenshots/week14/DAFTAR-SCREENSHOT.md](screenshots/week14/DAFTAR-SCREENSHOT.md).
 
 | No | Skenario | Langkah | Hasil yang diharapkan | Hasil |
 | --- | --- | --- | --- | --- |
-| 1 | Membuat bot dan mendaftarkan perintah otomatis | Buat bot lewat BotFather. Isi token dan Chat ID sampai mode lengkap, mulai ulang server, lalu buka daftar perintah di chat admin untuk memeriksa hasil `setMyCommands`. Ambil screenshot 01 dan 02. | Bot dibuat dan 14 perintah terdaftar otomatis hanya untuk chat admin lewat `setMyCommands`. Token tidak terlihat di screenshot. | [ISI HASIL SETELAH DICOBA] |
-| 2 | Konfigurasi `.env` dan mode nonaktif | Isi variabel Telegram dengan token dan Chat ID asli, lalu coba token kosong dan `TELEGRAM_BOT_ENABLED=false`. Ambil screenshot 03. | Token kosong atau `false` membuat bot nonaktif dengan satu baris log. Aplikasi tetap melayani halaman dan API. | [ISI HASIL SETELAH DICOBA] |
-| 3 | Mode setup dan `/id` | Kosongkan Chat ID, jalankan `npm run dev`, kirim `/id` ke bot. Ambil screenshot 04 dan 05. | Log memuat `kirim /id ke bot untuk mengetahui Chat ID`. `/id` membalas Chat ID. Perintah lain tidak melayani data dan `setMyCommands` tidak dipanggil. | [ISI HASIL SETELAH DICOBA] |
-| 4 | Mode lengkap dan long polling | Isi Chat ID, atur `TELEGRAM_BOT_ENABLED=true`, mulai ulang satu proses server. Ambil screenshot 06. | Log menyebut bot aktif long polling dan notifikasi admin aktif. `setMyCommands` terdaftar untuk chat admin. Hanya satu proses berjalan. | [ISI HASIL SETELAH DICOBA] |
-| 5 | `/start` admin | Kirim `/start` dari Chat ID admin. Ambil screenshot 07. | Bot membalas sapaan pengelola dan panel `🤖 Panel Pengelola` berisi 4 kelompok perintah dengan maksimal satu contoh per kelompok. | [ISI HASIL SETELAH DICOBA] |
-| 6 | `/start` non-admin | Kirim `/start` dari akun atau chat non-admin. Ambil screenshot 08. | Bot hanya membalas `Bot ini khusus pengelola Bura Bura Coffee`. | [ISI HASIL SETELAH DICOBA] |
-| 7 | Penolakan non-admin dan pembatas 30 detik | Kirim `/menu` dari non-admin, lalu kirim lagi dalam 30 detik. Ambil screenshot 09. | Balasan pertama `Maaf, perintah ini khusus pengelola.` Balasan kedua dalam 30 detik diabaikan. Tidak ada data menu. | [ISI HASIL SETELAH DICOBA] |
-| 8 | `/help` admin | Kirim `/help` dari admin. Ambil screenshot 10. | Panel kelompok tampil, lalu daftar lengkap 14 perintah beserta deskripsi. Tidak ada perintah yang belum tersedia. | [ISI HASIL SETELAH DICOBA] |
-| 9 | `/menu`, tombol kategori, dan `/menu <kategori>` | Kirim `/menu`, tekan satu tombol kategori, lalu kirim `/menu kopi`. Ambil screenshot 11 dan 12. | Ringkasan berjudul `☕ Menu Bura Bura Coffee` dengan jumlah menu/kategori, rentang harga, footer miring, tombol kategori, dan tombol aksi tampil. Tombol kategori menampilkan menu kategori. `/menu kopi` mencocokkan sebagian tanpa membedakan huruf besar kecil. | [ISI HASIL SETELAH DICOBA] |
-| 10 | `/harga` dan `/cari` | Coba `/harga` dengan hasil 0, 1, 2 sampai 5, dan lebih dari 5. Coba `/cari` dan payload `' OR '1'='1`. Ambil screenshot 13. | Bentuk balasan sesuai jumlah hasil. Harga terformat. Pencarian maksimal 10 hasil. Payload diperlakukan teks biasa dan tidak ditemukan. | [ISI HASIL SETELAH DICOBA] |
-| 11 | `/kategori`, `/termurah`, dan `/termahal` | Kirim `/kategori`, `/termurah 3`, `/termahal 3`, lalu coba nilai `0`, `16`, dan `abc`. Ambil screenshot 14. | Kategori dan jumlah tampil. Urutan harga benar. Nilai di luar 1 sampai 15 ditolak dengan pesan penggunaan. | [ISI HASIL SETELAH DICOBA] |
-| 12 | `/stok` dan `/media` | Pastikan ada menu habis dan beberapa media, lalu kirim `/stok` dan `/media`. Ambil screenshot 15. | Ringkasan stok dan daftar habis maksimal 30 tampil. Ringkasan media dan tiga media terbaru hanya menampilkan nama berkas aman. | [ISI HASIL SETELAH DICOBA] |
-| 13 | `/status` | Kirim `/status` dari admin. Ambil screenshot 16. | Judul `📊 Status Asisten Bura`, uptime, database, jumlah menu, jumlah media, Gemini, polling, dan versi Node tampil. Tidak ada token, sandi, kunci API, atau nama host. | [ISI HASIL SETELAH DICOBA] |
-| 14 | `/habis` dan `/ada` | Buat menu uji, coba pencarian banyak hasil sampai tombol pilihan, lalu satu hasil sampai konfirmasi `Ya` dan `Batal`. Coba juga menu yang statusnya sudah sama. Ambil screenshot 17. | Tombol pilihan maksimal lima. Konfirmasi berjudul `📝`. `Ya` mengubah status dan mengirim `✏️ Menu Diubah` dengan `Status: <s>...</s> → <b>...</b>` serta `Sumber: Telegram`. Status sama memberi info tanpa perubahan. | [ISI HASIL SETELAH DICOBA] |
-| 15 | Notifikasi halaman admin | Tambah, ubah, dan hapus menu `Menu Uji Telegram` lewat halaman admin. Ambil screenshot 18, lalu pastikan menu uji sudah terhapus. | Bot menerima `✅ Menu Baru`, `✏️ Menu Diubah` hanya field berubah dengan format coret dan tebal, serta `🗑️ Menu Dihapus`. Sumber dan waktu tampil miring. Setelah itu menu uji sudah dihapus. | [ISI HASIL SETELAH DICOBA] |
-| 16 | Konfirmasi kedaluwarsa | Buat konfirmasi `/habis`, tunggu lebih dari 2 menit atau mulai ulang server, lalu tekan `Ya`. Ambil screenshot 19. | Bot membalas frasa `konfirmasi kedaluwarsa`. Status menu tidak berubah. | [ISI HASIL SETELAH DICOBA] |
-| 17 | Konflik 409 tanpa screenshot | Jalankan proses kedua dengan token yang sama di terminal lain, amati log, lalu hentikan proses kedua. Lakukan di luar sesi screenshot. | Proses kedua mencatat sekali `ada proses lain memakai token ini` lalu polling berhenti. Token tidak tercetak. | [ISI HASIL SETELAH DICOBA] |
-| 18 | Token tidak valid (401) | Jalankan proses uji dengan token palsu sementara di lingkungan proses, amati log, lalu hentikan. | Log mencatat `token tidak valid` tanpa nilai token. Aplikasi web tetap hidup. | [ISI HASIL SETELAH DICOBA] |
-| 19 | Penghentian rapi | Hentikan server dengan `SIGINT` atau `SIGTERM`. | Bot dihentikan, server menutup koneksi dan database, log `Server dihentikan` tampil, lalu proses berhenti dengan sinyal yang sama. | [ISI HASIL SETELAH DICOBA] |
-| 20 | Skrip seed dan uji tidak mengirim notifikasi | Periksa log saat menjalankan tes otomatis dan skrip yang berjalan di dalam proses. Untuk `npm run uji` terhadap server terpisah, jalankan server uji dengan `TELEGRAM_BOT_ENABLED=false`. | Tidak ada notifikasi Telegram yang terkirim dari seed, tes otomatis, atau skrip uji dalam proses. | [ISI HASIL SETELAH DICOBA] |
-| 21 | Tombol aksi `/menu` | Kirim `/menu` dari admin, lalu tekan tombol `Stok`, `Status`, dan `Kembali` satu per satu. Ambil screenshot 20. | Setiap klik dijawab callback dan menampilkan ringkasan stok, status bot, atau ringkasan menu kembali. Callback non-admin ditolak tanpa data. | [ISI HASIL SETELAH DICOBA] |
-| 22 | Notifikasi pertanyaan chatbot belum terjawab | Kirim pertanyaan ke chatbot yang jawabannya di luar data menu, misalnya `Apakah ada wifi?`, lalu amati chat admin. Coba lebih dari 5 pertanyaan dalam satu jam dan pertanyaan berikutnya setelah kuota tersedia. Ambil screenshot 21. | Bot mengirim `❓ Pertanyaan Belum Terjawab` berisi pertanyaan maksimal 300 karakter dan waktu miring tanpa pratinjau tautan. Maksimal 5 notifikasi per jam; kelebihan disebut sebagai catatan pada notifikasi berikutnya. | [ISI HASIL SETELAH DICOBA] |
-| 23 | Notifikasi login admin gagal berulang | Lakukan 5 percobaan login admin dengan kredensial salah dalam 10 menit, lalu satu percobaan lagi. Amati chat admin. Ambil screenshot 22. | Bot mengirim satu `🚨 Login Admin Gagal Berulang` berisi jumlah percobaan dan waktu tanpa username, password, cookie, atau token. Percobaan ke-6 tetap dibatasi `429` tanpa notifikasi baru selama periode 10 menit. | [ISI HASIL SETELAH DICOBA] |
-| 24 | Hardening perintah tanpa screenshot | Dari admin, kirim `/menu@username_bot`, `/menu@bot_lain`, `/harga` tanpa argumen, `/stok`, `/status`, dan `/tidakada`. | `/menu@username_bot` diproses, `/menu@bot_lain` diabaikan, perintah tanpa argumen yang valid dibalas, argumen kosong memberi contoh `Ketik /harga dirty latte`, dan perintah tak dikenal membalas dengan arahan `/help`. | [ISI HASIL SETELAH DICOBA] |
+| 1 | Membuat bot dan mendaftarkan perintah otomatis | Buat bot lewat BotFather. Isi token dan Chat ID sampai mode lengkap, mulai ulang server, lalu buka daftar perintah di chat admin untuk memeriksa hasil `setMyCommands`. Ambil screenshot 01 dan 02. | Bot dibuat dan 14 perintah terdaftar otomatis hanya untuk chat admin lewat `setMyCommands`. Token tidak terlihat di screenshot. | Bot sudah dibuat sebelum sesi ini; saya tidak membuat ulang lewat BotFather karena riwayatnya berisiko menampilkan token, sehingga screenshot 01 belum diambil. Di chat admin, popup `/` menampilkan 14 perintah hasil `setMyCommands` (gabungan dua tangkapan nyata pada screenshot 02): `/menu`, `/kategori`, `/cari`, `/harga`, `/termurah`, `/termahal`, `/stok`, `/habis`, `/ada`, `/status`, `/media`, `/id`, `/start`, `/help`. Tidak ada token yang tampil dan `/setcommands` tidak dikirim manual. |
+| 2 | Konfigurasi `.env` dan mode nonaktif | Isi variabel Telegram dengan token dan Chat ID asli, lalu coba token kosong dan `TELEGRAM_BOT_ENABLED=false`. Ambil screenshot 03. | Token kosong atau `false` membuat bot nonaktif dengan satu baris log. Aplikasi tetap melayani halaman dan API. | Diuji nyata tanpa mengubah `.env` memakai override env sementara: `TELEGRAM_BOT_ENABLED=false npm start` mencatat satu baris `Telegram: bot nonaktif (TELEGRAM_BOT_ENABLED=false).`; `TELEGRAM_BOT_TOKEN= npm start` mencatat `Telegram: bot nonaktif (TELEGRAM_BOT_TOKEN kosong).` Pada kedua kasus `/api/status` tetap `aktif` dan database `terhubung`. Screenshot 03 tidak diambil karena `.env` dilarang dibuka/ditampilkan. |
+| 3 | Mode setup dan `/id` | Kosongkan Chat ID, jalankan `npm run dev`, kirim `/id` ke bot. Ambil screenshot 04 dan 05. | Log memuat `kirim /id ke bot untuk mengetahui Chat ID`. `/id` membalas Chat ID. Perintah lain tidak melayani data dan `setMyCommands` tidak dipanggil. | Override `TELEGRAM_CHAT_ID= npm start` (tanpa mengubah `.env`) menghasilkan log `Telegram: bot aktif dalam mode setup. Silakan kirim /id ke bot untuk mengetahui Chat ID. Notifikasi dimatikan.` dan tidak memanggil `setMyCommands`. `/id` dibalas `Chat ID Anda: 6985229485` (screenshot 05). Penolakan perintah lain di mode setup tidak diuji manual ulang; perilakunya dicakup tes `tests/telegram/handlers.test.js`. |
+| 4 | Mode lengkap dan long polling | Isi Chat ID, atur `TELEGRAM_BOT_ENABLED=true`, mulai ulang satu proses server. Ambil screenshot 06. | Log menyebut bot aktif long polling dan notifikasi admin aktif. `setMyCommands` terdaftar untuk chat admin. Hanya satu proses berjalan. | Server normal `npm start` berjalan sebagai satu proses `node app.js` dan mencatat `Server berjalan di http://localhost:3000`, `Sesi admin: siap`, `Gemini: siap`, `Database terhubung`, `Telegram: bot aktif (long polling). Notifikasi admin aktif.` `setMyCommands` terdaftar untuk chat admin, terbukti dari daftar 14 perintah pada screenshot 02. Sempat ada instance lama yang memicu log 409 sekali; instance itu dihentikan sehingga hanya satu proses tersisa. |
+| 5 | `/start` admin | Kirim `/start` dari Chat ID admin. Ambil screenshot 07. | Bot membalas sapaan pengelola dan panel `🤖 Panel Pengelola` berisi 4 kelompok perintah dengan maksimal satu contoh per kelompok. | `/start` dari Chat ID admin membalas sapaan `Halo, pengelola Bura Bura Coffee.` dan `Bot siap membantu memantau menu dan notifikasi perubahan.` Panel `🤖 Panel Pengelola` tampil dengan kelompok Menu, Stok, Sistem, dan Info, masing-masing satu baris `Contoh:` (screenshot 07). |
+| 6 | `/start` non-admin | Kirim `/start` dari akun atau chat non-admin. Ambil screenshot 08. | Bot hanya membalas `Bot ini khusus pengelola Bura Bura Coffee`. | Tidak diuji manual dari akun/chat non-admin terpisah dan screenshot 08 tidak diambil karena tidak membuka akun atau chat lain. Perilaku `/start` non-admin diverifikasi lewat tes otomatis (`Bot ini khusus pengelola Bura Bura Coffee`); pada pengujian override `TELEGRAM_CHAT_ID=1`, chat admin diperlakukan sebagai non-admin untuk `/menu` (screenshot 09). |
+| 7 | Penolakan non-admin dan pembatas 30 detik | Kirim `/menu` dari non-admin, lalu kirim lagi dalam 30 detik. Ambil screenshot 09. | Balasan pertama `Maaf, perintah ini khusus pengelola.` Balasan kedua dalam 30 detik diabaikan. Tidak ada data menu. | Dengan override `TELEGRAM_CHAT_ID=1 npm start` di chat admin, `/menu` pertama dibalas `Maaf, perintah ini khusus pengelola.` pukul 22.46 dan `/menu` kedua dalam 30 detik diabaikan tanpa balasan (screenshot 09). Tangkapan diambil dari chat admin dalam konteks non-admin karena Chat ID server sengaja diset 1. Tidak ada data menu yang tampil. |
+| 8 | `/help` admin | Kirim `/help` dari admin. Ambil screenshot 10. | Panel kelompok tampil, lalu daftar lengkap 14 perintah beserta deskripsi. Tidak ada perintah yang belum tersedia. | `/help` dari admin menampilkan `🤖 Panel Pengelola` (4 kelompok, satu contoh per kelompok) lalu `📖 Daftar perintah` berisi 14 perintah lengkap beserta deskripsi; tidak ada perintah yang belum tersedia (screenshot 10). |
+| 9 | `/menu`, tombol kategori, dan `/menu <kategori>` | Kirim `/menu`, tekan satu tombol kategori, lalu kirim `/menu kopi`. Ambil screenshot 11 dan 12. | Ringkasan berjudul `☕ Menu Bura Bura Coffee` dengan jumlah menu/kategori, rentang harga, footer miring, tombol kategori, dan tombol aksi tampil. Tombol kategori menampilkan menu kategori. `/menu kopi` mencocokkan sebagian tanpa membedakan huruf besar kecil. | `/menu` menampilkan `☕ Menu Bura Bura Coffee`, `33 menu · 6 kategori`, rentang harga tiap kategori, footer `Ketuk kategori di bawah untuk melihat isinya.`, tombol 6 kategori, serta aksi `Stok`, `Status`, `Kembali` (screenshot 11). Tombol `Coffee Milk Based (5)` menampilkan toast `Menampilkan kategori Coffee Milk Based.` lalu daftar 5 menu beserta harga dan status (screenshot 12). `/menu kopi` tidak menemukan kategori karena data database berbahasa Inggris (tambahan 12c); padanan positif `/menu coffee` menampilkan 27 menu (tambahan 12b). |
+| 10 | `/harga` dan `/cari` | Coba `/harga` dengan hasil 0, 1, 2 sampai 5, dan lebih dari 5. Coba `/cari` dan payload `' OR '1'='1`. Ambil screenshot 13. | Bentuk balasan sesuai jumlah hasil. Harga terformat. Pencarian maksimal 10 hasil. Payload diperlakukan teks biasa dan tidak ditemukan. | `/harga matcha` menampilkan detail Matcha, Non Coffee, Rp 28.000, Tersedia (screenshot 13). `/harga kopi` dibalas `Menu dengan nama "kopi" tidak ditemukan.` `/harga butter` menghasilkan 2 menu ringkas (tambahan 13b). `/harga a` menghasilkan 14 menu dan meminta nama lebih spesifik. `/cari susu` tidak ditemukan (screenshot 13); `/cari milk` menemukan 13 menu dan menampilkan 10 (tambahan 13c). Payload `' OR '1'='1` lewat `/cari` diperlakukan teks biasa dan dibalas tidak ditemukan (tambahan 10c). Harga selalu terformat Rupiah. |
+| 11 | `/kategori`, `/termurah`, dan `/termahal` | Kirim `/kategori`, `/termurah 3`, `/termahal 3`, lalu coba nilai `0`, `16`, dan `abc`. Ambil screenshot 14. | Kategori dan jumlah tampil. Urutan harga benar. Nilai di luar 1 sampai 15 ditolak dengan pesan penggunaan. | `/kategori` menampilkan 6 kategori beserta jumlah menu (Additional 3, Coffee Milk Based 5, Coffee Non Milk Based 1, Espresso & Filter Coffee 14, Non Coffee 7, Tea & Others 3). `/termurah 3` menampilkan Extra Sugar Rp 3.000, Extra Shot Rp 5.000, Oatside Rp 6.000; `/termahal 3` menampilkan Boring Dirty Rp 45.000, Montblanc Rp 37.000, Dirty Rp 35.000 (screenshot 14). Nilai `0`, `16`, dan `abc` ditolak dengan pesan `Jumlah harus bilangan bulat 1 sampai 15.` beserta contoh `Ketik /termurah 5` (tambahan 11b, 11c, 11d). |
+| 12 | `/stok` dan `/media` | Pastikan ada menu habis dan beberapa media, lalu kirim `/stok` dan `/media`. Ambil screenshot 15. | Ringkasan stok dan daftar habis maksimal 30 tampil. Ringkasan media dan tiga media terbaru hanya menampilkan nama berkas aman. | `/stok` saat `Menu Uji Telegram` habis menampilkan Total 34, Tersedia 33, Habis 1, dan daftar habis berisi menu uji tersebut (screenshot 15 bagian atas, 22.41). `/media` menampilkan Foto 75, Video 5, Total 80, dan 3 media terbaru berupa nama berkas aman tanpa path server (screenshot 15 bagian bawah, 22.33; tangkapan penuh di tambahan 15). Setelah menu uji dihapus, `/stok` kembali Total 33, Tersedia 33, Habis 0. |
+| 13 | `/status` | Kirim `/status` dari admin. Ambil screenshot 16. | Judul `📊 Status Asisten Bura`, uptime, database, jumlah menu, jumlah media, Gemini, polling, dan versi Node tampil. Tidak ada token, sandi, kunci API, atau nama host. | `/status` menampilkan `📊 Status Asisten Bura`: Uptime 7 menit 6 detik, Database Terhubung (1 ms), Jumlah menu 33, Jumlah media 80, Gemini Ya, Polling Telegram Berjalan, dan Node.js v26.13.0 (screenshot 16). Tidak ada token, sandi, kunci API, nama host, atau path server. |
+| 14 | `/habis` dan `/ada` | Buat menu uji, coba pencarian banyak hasil sampai tombol pilihan, lalu satu hasil sampai konfirmasi `Ya` dan `Batal`. Coba juga menu yang statusnya sudah sama. Ambil screenshot 17. | Tombol pilihan maksimal lima. Konfirmasi berjudul `📝`. `Ya` mengubah status dan mengirim `✏️ Menu Diubah` dengan `Status: <s>...</s> → <b>...</b>` serta `Sumber: Telegram`. Status sama memberi info tanpa perubahan. | Menu `Menu Uji Telegram` dibuat lewat web lalu `/habis Menu Uji Telegram` menampilkan konfirmasi `📝 Konfirmasi perubahan status menu:` dengan tombol `Ya` dan `Batal`; setelah `Ya`, status Tersedia berubah menjadi Habis dan notifikasi `✏️ Menu Diubah` tampil dengan `Status: Tersedia → Habis`, `Sumber: Telegram`, pukul 22.40 (screenshot 17). `/ada Menu Uji Telegram` lalu `Ya` mengubah Habis menjadi Tersedia dengan notifikasi serupa pukul 22.42. `/ada matcha` saat Matcha sudah Tersedia dibalas `Menu "Matcha" sudah berstatus Tersedia. Tidak ada perubahan.` `/habis dirty` menampilkan tombol pilihan `Boring Dirty` dan `Dirty` (maksimal lima) tanpa mengubah data (tambahan 10c dan 14b). |
+| 15 | Notifikasi halaman admin | Tambah, ubah, dan hapus menu `Menu Uji Telegram` lewat halaman admin. Ambil screenshot 18, lalu pastikan menu uji sudah terhapus. | Bot menerima `✅ Menu Baru`, `✏️ Menu Diubah` hanya field berubah dengan format coret dan tebal, serta `🗑️ Menu Dihapus`. Sumber dan waktu tampil miring. Setelah itu menu uji sudah dihapus. | Lewat halaman admin: tambah `Menu Uji Telegram` (Non Coffee, Rp 25.000–Rp 28.000, deskripsi `Menu pengujian Week 14`) menghasilkan `✅ Menu Baru` pukul 22.38; ubah harga menjadi Rp 26.000–Rp 28.000 menghasilkan `✏️ Menu Diubah` hanya pada field harga dengan format coret dan tebal, `Sumber: Halaman admin`, pukul 22.39; hapus menu menghasilkan `🗑️ Menu Dihapus` dengan harga terakhir Rp 26.000–Rp 28.000 pukul 22.43 (screenshot 18 adalah gabungan tiga potongan tangkapan nyata; potongan individual di tambahan 18a–18c). Bukti form dan daftar web ada di tambahan web 01–06. Setelah itu daftar kembali 33 produk dan tidak ada menu bernama Uji. |
+| 16 | Konfirmasi kedaluwarsa | Buat konfirmasi `/habis`, tunggu lebih dari 2 menit atau mulai ulang server, lalu tekan `Ya`. Ambil screenshot 19. | Bot membalas frasa `konfirmasi kedaluwarsa`. Status menu tidak berubah. | Konfirmasi `/habis Matcha` dibuat pukul 22.58 (tambahan 19a). Tombol `Ya` diklik pukul 23.02 setelah 221 detik (>2 menit) dan bot membalas `Maaf, konfirmasi kedaluwarsa. Silakan ulangi perintah.`; pengecekan `/api/produk` menunjukkan Matcha tetap `tersedia: true` dengan harga Rp 28.000 (screenshot 19). Menu uji sudah dihapus sehingga pengujian memakai Matcha yang tidak diubah statusnya. |
+| 17 | Konflik 409 tanpa screenshot | Jalankan proses kedua dengan token yang sama di terminal lain, amati log, lalu hentikan proses kedua. Lakukan di luar sesi screenshot. | Proses kedua mencatat sekali `ada proses lain memakai token ini` lalu polling berhenti. Token tidak tercetak. | Saat instance `npm run start` lama masih berjalan dan proses `TELEGRAM_CHAT_ID=1 npm start` dijalankan dengan token yang sama, log proses baru mencatat sekali `Telegram: ada proses lain memakai token ini. Polling dihentikan.` dan polling berhenti; token tidak tercetak. Instance lama kemudian dihentikan sehingga hanya satu proses yang berjalan. |
+| 18 | Token tidak valid (401) | Jalankan proses uji dengan token palsu sementara di lingkungan proses, amati log, lalu hentikan. | Log mencatat `token tidak valid` tanpa nilai token. Aplikasi web tetap hidup. | Dengan override env sementara `TELEGRAM_BOT_TOKEN=000000:TOKEN_PALSU_UNTUK_DOKUMENTASI npm start` (nilai palsu, `.env` tidak diubah), log mencatat `[telegram] gagal mendaftarkan daftar perintah: 401: Unauthorized: invalid token specified` lalu `Telegram: token tidak valid. Polling dihentikan.` tanpa mencetak nilai token; `/api/status` tetap `aktif` dan database `terhubung`. Server lalu dihentikan dan dijalankan kembali normal. |
+| 19 | Penghentian rapi | Hentikan server dengan `SIGINT` atau `SIGTERM`. | Bot dihentikan, server menutup koneksi dan database, log `Server dihentikan` tampil, lalu proses berhenti dengan sinyal yang sama. | Setiap pergantian mode dan penghentian server memakai `SIGINT` (Ctrl-C); log menampilkan `Server dihentikan`, proses berhenti, dan port 3000 bebas kembali sebelum server dijalankan ulang. Bot dihentikan lebih dulu sebelum koneksi HTTP dan database ditutup. |
+| 20 | Skrip seed dan uji tidak mengirim notifikasi | Periksa log saat menjalankan tes otomatis dan skrip yang berjalan di dalam proses. Untuk `npm run uji` terhadap server terpisah, jalankan server uji dengan `TELEGRAM_BOT_ENABLED=false`. | Tidak ada notifikasi Telegram yang terkirim dari seed, tes otomatis, atau skrip uji dalam proses. | Saya tidak menjalankan ulang seed atau skrip uji pada sesi manual ini. Berdasarkan konfigurasi dan suite otomatis, tes memakai fetch palsu dan penjaga `NODE_ENV=test`, sedangkan skrip uji memakai `TELEGRAM_BOT_ENABLED=false`; tidak ada notifikasi Telegram tak terduga yang muncul di chat bot selama sesi pengujian manual. |
+| 21 | Tombol aksi `/menu` | Kirim `/menu` dari admin, lalu tekan tombol `Stok`, `Status`, dan `Kembali` satu per satu. Ambil screenshot 20. | Setiap klik dijawab callback dan menampilkan ringkasan stok, status bot, atau ringkasan menu kembali. Callback non-admin ditolak tanpa data. | Tombol `Stok` menjawab callback `Menampilkan ringkasan stok.` lalu menampilkan ringkasan stok (tambahan 20a); `Status` menjawab `Menampilkan status bot.` lalu menampilkan status (tambahan 20b); `Kembali` menjawab `Kembali ke ringkasan menu.` lalu mengirim ulang ringkasan `/menu` (screenshot 20). Penolakan callback non-admin diverifikasi lewat tes otomatis. |
+| 22 | Notifikasi pertanyaan chatbot belum terjawab | Kirim pertanyaan ke chatbot yang jawabannya di luar data menu, misalnya `Apakah ada wifi?`, lalu amati chat admin. Coba lebih dari 5 pertanyaan dalam satu jam dan pertanyaan berikutnya setelah kuota tersedia. Ambil screenshot 21. | Bot mengirim `❓ Pertanyaan Belum Terjawab` berisi pertanyaan maksimal 300 karakter dan waktu miring tanpa pratinjau tautan. Maksimal 5 notifikasi per jam; kelebihan disebut sebagai catatan pada notifikasi berikutnya. | Pertanyaan `Apakah ada wifi?` lewat form chatbot halaman utama menghasilkan HTTP 200 `{"jawaban":"Maaf, informasi itu belum tersedia di website ini.","dalamKonteks":false,"menuDirujuk":[]}` dan chat admin menerima `❓ Pertanyaan Belum Terjawab` berisi `Pertanyaan: Apakah ada wifi?` dengan waktu miring 19 Desember 2026 pukul 22.44 tanpa pratinjau tautan (screenshot 21). Uji lebih dari 5 pertanyaan dalam satu jam dan kuota setelahnya tidak diulang manual; perilakunya dicakup tes `tests/telegram/telegramService.test.js`. |
+| 23 | Notifikasi login admin gagal berulang | Lakukan 5 percobaan login admin dengan kredensial salah dalam 10 menit, lalu satu percobaan lagi. Amati chat admin. Ambil screenshot 22. | Bot mengirim satu `🚨 Login Admin Gagal Berulang` berisi jumlah percobaan dan waktu tanpa username, password, cookie, atau token. Percobaan ke-6 tetap dibatasi `429` tanpa notifikasi baru selama periode 10 menit. | Lima percobaan login salah lewat form admin (`/admin/login`) semuanya HTTP 401; setelah percobaan ke-5 chat admin menerima `🚨 Login Admin Gagal Berulang` berisi `Terdeteksi 5 percobaan login gagal dalam 10 menit.` pukul 22.55 tanpa username, password, atau token (screenshot 22). Percobaan ke-6 dibalas HTTP 429 dan tidak ada notifikasi baru. Setelah itu login admin terkunci sementara sehingga tidak dipakai lagi untuk pengujian tersisa. |
+| 24 | Hardening perintah tanpa screenshot | Dari admin, kirim `/menu@username_bot`, `/menu@bot_lain`, `/harga` tanpa argumen, `/stok`, `/status`, dan `/tidakada`. | `/menu@username_bot` diproses, `/menu@bot_lain` diabaikan, perintah tanpa argumen yang valid dibalas, argumen kosong memberi contoh `Ketik /harga dirty latte`, dan perintah tak dikenal membalas dengan arahan `/help`. | `/stok` dan `/status` tanpa argumen dibalas normal (screenshot 15 dan 16), `/menu` normal (screenshot 11). `/harga` tanpa argumen dibalas `Argumen wajib diisi. Gunakan: /harga <nama menu> Ketik /harga dirty latte` (tambahan 24a). `/tidakada` dan `/constructor` dibalas `Perintah tidak dikenal. Ketik /help untuk melihat daftar perintah.` (tambahan 24b dan 24c). `/menu@bot_lain` diabaikan tanpa balasan (tambahan 24d). `/menu@username_bot` tidak diuji manual karena username bot belum diketahui; perilakunya dicakup tes `tests/telegram/commands.test.js`. |
+
+### 9.1 Bukti screenshot tambahan
+
+Semua gambar berikut adalah tangkapan nyata dari sesi pengujian 19 Desember 2026 dan disimpan dengan awalan `tambahan-` agar tidak mengubah penomoran 22 screenshot wajib.
+
+![Bukti injeksi dan status sama](screenshots/week14/tambahan-10c-injeksi-dan-status-sama.png)
+
+**Tambahan 10c.** `/cari ' OR '1'='1` diperlakukan sebagai teks biasa dan tidak ditemukan; `/ada matcha` saat Matcha sudah Tersedia memberi info tanpa perubahan.
+
+![Bukti pilihan banyak habis](screenshots/week14/tambahan-14b-pilihan-banyak-habis-dirty.png)
+
+**Tambahan 14b.** `/habis dirty` menampilkan tombol pilihan `Boring Dirty` dan `Dirty` tanpa mengubah data sebelum admin memilih dan mengonfirmasi.
+
+![Hardening harga tanpa argumen](screenshots/week14/tambahan-24a-harga-tanpa-argumen.png)
+
+**Tambahan 24a.** `/harga` tanpa argumen dibalas petunjuk `Argumen wajib diisi.` beserta contoh `Ketik /harga dirty latte`.
+
+![Hardening perintah tidak dikenal](screenshots/week14/tambahan-24b-perintah-tidak-dikenal.png)
+
+**Tambahan 24b.** `/tidakada` dibalas `Perintah tidak dikenal. Ketik /help untuk melihat daftar perintah.`
+
+![Hardening perintah constructor](screenshots/week14/tambahan-24c-perintah-constructor.png)
+
+**Tambahan 24c.** `/constructor` diperlakukan sebagai perintah tidak dikenal, bukan properti bawaan objek.
+
+![Hardening bot lain diabaikan](screenshots/week14/tambahan-24d-bot-lain-diabaikan.png)
+
+**Tambahan 24d.** `/menu@bot_lain` diabaikan tanpa balasan.
+
+![Log step 4 tanpa token](screenshots/week14/tambahan-log-step4-tanpa-token.png)
+
+**Tambahan log step 4.** Log server saat `TELEGRAM_CHAT_ID=1 npm start` dan menu `Menu Uji Restart` ditambah lalu dihapus: `POST /api/produk -> 201`, `DELETE /api/produk/147 -> 200`, dan kegagalan notifikasi `400: Bad Request: chat not found` tanpa token.
+
+**Bukti alur halaman admin.** Rangkaian tangkapan layar web di bawah ini diambil dari browser Playwright headful yang sudah login sebagai admin. Menu uji yang dipakai adalah `Menu Uji Telegram` (id 146) dan dihapus di akhir alur.
+
+![Form tambah menu uji](screenshots/week14/tambahan-web-01-form-tambah.png)
+
+**Tambahan web 01.** Form tambah `Menu Uji Telegram` (Non Coffee, Rp 25.000–Rp 28.000, deskripsi `Menu pengujian Week 14`).
+
+![Daftar setelah tambah](screenshots/week14/tambahan-web-02-daftar-setelah-tambah.png)
+
+**Tambahan web 02.** Daftar admin setelah tambah: baris id 146 `Menu Uji Telegram` tampil dan jumlah produk menjadi 34.
+
+![Form ubah harga](screenshots/week14/tambahan-web-03-form-ubah-harga.png)
+
+**Tambahan web 03.** Form ubah menu dengan harga diubah menjadi Rp 26.000.
+
+![Daftar setelah ubah](screenshots/week14/tambahan-web-04-daftar-setelah-ubah.png)
+
+**Tambahan web 04.** Daftar admin setelah ubah: harga `Menu Uji Telegram` menjadi Rp 26.000 – Rp 28.000.
+
+![Daftar setelah hapus](screenshots/week14/tambahan-web-05-daftar-setelah-hapus.png)
+
+**Tambahan web 05.** Daftar admin setelah hapus: jumlah produk kembali 33 dan `Menu Uji Telegram` tidak ada lagi.
+
+![Daftar setelah hapus bagian bawah](screenshots/week14/tambahan-web-06-daftar-setelah-hapus-bawah.png)
+
+**Tambahan web 06.** Bagian bawah daftar setelah hapus untuk memastikan tidak ada baris id 146 atau menu uji tersisa.
+
+![Form pertanyaan chatbot](screenshots/week14/tambahan-web-07-chat-pertanyaan.png)
+
+**Tambahan web 07.** Pertanyaan `Apakah ada wifi?` diketik di form chatbot halaman utama.
+
+![Jawaban chatbot di luar data](screenshots/week14/tambahan-web-08-chat-jawaban.png)
+
+**Tambahan web 08.** Jawaban chatbot `Maaf, informasi itu belum tersedia di website ini.` di halaman web.
+
+![Form menu uji restart](screenshots/week14/tambahan-web-09-step4-form.png)
+
+**Tambahan web 09.** Form tambah `Menu Uji Restart` saat server berjalan dengan `TELEGRAM_CHAT_ID=1` untuk menguji notifikasi yang gagal terkirim.
+
+![Daftar menu uji restart](screenshots/week14/tambahan-web-10-step4-tersimpan.png)
+
+**Tambahan web 10.** `Menu Uji Restart` (id 147) tetap tersimpan di database dengan total 34 produk meskipun notifikasi Telegram gagal terkirim.
+
+![Daftar setelah hapus restart](screenshots/week14/tambahan-web-11-step4-setelah-hapus.png)
+
+**Tambahan web 11.** Daftar admin setelah `Menu Uji Restart` dihapus: total kembali 33 produk dan tidak ada menu uji tersisa.
 
 ## 10. Analisis dan Kesimpulan
 
@@ -446,10 +618,12 @@ Tabel berikut saya isi setelah langkah benar-benar saya coba di Telegram dan apl
 
 ### 10.2 Analisis Kendala
 
-- **Chat ID belum cocok.** Menurut laporan penguji, bot awalnya menolak perintah karena Chat ID yang dipakai belum sama dengan `TELEGRAM_CHAT_ID`. Pemeriksaan admin hanya meloloskan `String(msg.chat.id) === String(TELEGRAM_CHAT_ID)`, sehingga Chat ID harus diambil lewat `/id` pada mode setup, dicocokkan, lalu server dimulai ulang.
-- **Beberapa command sempat dibalas `Perintah tidak dikenal`.** Menurut laporan penguji, gejala ini sempat terjadi. Status akhirnya (sudah normal atau masih terjadi) belum dikonfirmasi. Pada kode yang diperiksa, seluruh 14 perintah memiliki handler dan tes regresi lulus; router memakai `PETA_HANDLER` eksplisit dan `Object.prototype.hasOwnProperty.call`.
-- **Hasil uji manual belum lengkap.** Tanggal pengujian dan kolom hasil pada tabel manual belum diisi karena data hasil definitif belum diberikan. Bagian ini tidak mengarang status berhasil atau gagal.
+- **Perbedaan bahasa data dan perintah contoh.** `/menu kopi`, `/harga kopi`, dan `/cari susu` tidak menemukan data karena nama dan kategori di database berbahasa Inggris, sedangkan padanan `/menu coffee`, `/harga butter`, dan `/cari milk` berhasil. Saya tidak mengubah kode atau data dalam sesi dokumentasi ini. Saran: tambahkan pemetaan sinonim Indonesia–Inggris atau selaraskan contoh bantuan dengan bahasa data.
+- **Keterbatasan screenshot yang tidak bisa diambil.** `01` tidak diambil karena riwayat BotFather berisiko menampilkan token; `03` tidak diambil karena `.env` dilarang dibaca/ditampilkan; `08` tidak diambil karena tidak ada akun/chat non-admin yang aman untuk dibuka. Langkah manual untuk ketiganya sudah ditulis di laporan. Screenshot `02`, `15`, dan `18` merupakan gabungan potongan tangkapan nyata yang dilabeli jujur karena batas layar; `09` diambil dengan konteks `TELEGRAM_CHAT_ID=1`; `12` memakai hasil tombol kategori dengan bukti `/menu kopi` dan `/menu coffee` di gambar tambahan.
+- **Pembatas login admin.** Lima percobaan login salah berhasil memicu notifikasi `🚨 Login Admin Gagal Berulang`, tetapi percobaan berikutnya dibatasi `429`, sehingga sesi admin di browser ikut terkunci sementara. Semua pengujian web (tambah, ubah, hapus menu uji, chatbot, dan notifikasi) sudah selesai sebelum terkunci, dan data uji sudah dibersihkan: total menu kembali 33, tidak ada menu bernama Uji, dan Matcha tetap Tersedia.
+- **Cakupan manual dan otomatis.** Mode nonaktif (`TELEGRAM_BOT_ENABLED=false` dan token kosong), mode setup, mode lengkap, konflik `409`, token tidak valid `401`, penghentian `SIGINT`, dan konfirmasi kedaluwarsa diuji nyata memakai override lingkungan sementara tanpa mengubah `.env`. Beberapa skenario tidak diulang manual: `/menu@username_bot` karena username bot belum diketahui, `/start` dan callback non-admin dari akun terpisah, kuota lebih dari 5 pertanyaan chatbot per jam, serta seed/skrip; skenario tersebut tercakup tes otomatis pada bagian 8.
+- **Riwayat lama di layar Telegram.** Riwayat chat bot masih memuat pesan dari tanggal sebelumnya; semua hasil uji pada laporan ini memakai pesan bertanggal 19 Desember 2026 pukul 22.xx–23.xx WIB. Tangkapan juga dipotong pada area percakapan bot tanpa menampilkan daftar chat, nama orang lain, atau data pribadi.
 
 ### 10.3 Kesimpulan
 
-Saya telah menyelesaikan integrasi Telegram Bot untuk Asisten Bura. Bot berjalan dengan long polling, mendukung mode nonaktif, setup, dan lengkap, memakai singleton per token, dan mendaftarkan 14 perintah lewat `setMyCommands` hanya untuk chat admin pada mode lengkap. Semua balasan memakai parse mode HTML dengan util format bersama, nilai dinamis di-escape, dan pemecahan pesan HTML-aware. Notifikasi perubahan menu, pertanyaan chatbot belum terjawab (maksimal 5 per jam dengan laporan kelebihan), dan login admin gagal berulang (5 kegagalan dalam 10 menit, sekali per periode tanpa data sensitif) dikirim fire-and-forget tanpa mengganggu respons web. Sebanyak 14 perintah admin tersedia, dengan pemeriksaan hak akses berbasis Chat ID, pembatasan argumen beserta contoh `Ketik ...`, tombol aksi `/menu`, dan konfirmasi ketersediaan di memori. Seluruh 581 tes lulus dari baseline 354 tes, `npm audit` bersih, tidak ada SQL di `bot/`, `controllers/`, dan `services/`, serta tidak ada kode webhook. Dokumentasi screenshot dan panduan pengujian manual sudah disiapkan untuk dilengkapi setelah pengujian di Telegram sungguhan.
+Saya telah menyelesaikan integrasi Telegram Bot untuk Asisten Bura. Bot berjalan dengan long polling, mendukung mode nonaktif, setup, dan lengkap, memakai singleton per token, dan mendaftarkan 14 perintah lewat `setMyCommands` hanya untuk chat admin pada mode lengkap. Semua balasan memakai parse mode HTML dengan util format bersama, nilai dinamis di-escape, dan pemecahan pesan HTML-aware. Notifikasi perubahan menu, pertanyaan chatbot belum terjawab (maksimal 5 per jam dengan laporan kelebihan), dan login admin gagal berulang (5 kegagalan dalam 10 menit, sekali per periode tanpa data sensitif) dikirim fire-and-forget tanpa mengganggu respons web. Sebanyak 14 perintah admin tersedia, dengan pemeriksaan hak akses berbasis Chat ID, pembatasan argumen beserta contoh `Ketik ...`, tombol aksi `/menu`, dan konfirmasi ketersediaan di memori. Seluruh 581 tes lulus dari baseline 354 tes, `npm audit` bersih, tidak ada SQL di `bot/`, `controllers/`, dan `services/`, serta tidak ada kode webhook. Pengujian manual nyata pada 19 Desember 2026 (WIB) membuktikan mode nonaktif, setup, lengkap, penolakan non-admin, seluruh perintah admin, tombol aksi `/menu`, notifikasi tambah/ubah/hapus, notifikasi chatbot dan login gagal berulang, konfirmasi kedaluwarsa, konflik 409, token tidak valid 401, dan penghentian rapi berjalan sesuai aturan; data uji sudah dihapus dan database kembali berisi 33 menu. Dari 22 screenshot wajib, 19 sudah tersedia sebagai tangkapan nyata dan 3 (`01`, `03`, `08`) masih memerlukan langkah manual karena batasan keamanan/akses yang dijelaskan di laporan.
